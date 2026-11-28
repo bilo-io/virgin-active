@@ -113,7 +113,7 @@ private val ErrorLogging =
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") e: Throwable,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
                 logger.w { "$target failed: ${e::class.simpleName} (X-Request-ID $requestId)" }
                 throw e

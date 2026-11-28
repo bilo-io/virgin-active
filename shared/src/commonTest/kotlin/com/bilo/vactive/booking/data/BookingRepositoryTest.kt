@@ -65,6 +65,15 @@ class BookingRepositoryTest {
         }
 
     @Test
+    fun `a 2xx with an unreadable body is still a booking, decided by status`() =
+        runTest {
+            val api = api { respondJson("<html>", HttpStatusCode.Accepted) }
+            api.loginAvid()
+            val result = (api.bookingRepository.book(CLUB_ID, CLASS_ID) as AppResult.Success).value
+            assertEquals(BookingResult.Waitlisted(position = null, bookingId = null, session = null), result)
+        }
+
+    @Test
     fun `409 AlreadyBooked after a retried 500 is success`() =
         runTest {
             var calls = 0

@@ -18,6 +18,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 
 /**
  * Booking is a non-idempotent POST that the client still retries (chaos `500`s, timeouts). If an attempt
@@ -46,7 +47,7 @@ class BookingRepositoryImpl(
         )
 
     private suspend fun HttpResponse.toBookingResult(): AppResult<BookingResult> {
-        if (status.isSuccess()) return AppResult.Success(body<BookingResponseDto>().toDomain(status))
+        if (status.isSuccess()) return AppResult.Success(bookingBodyOrEmpty().toDomain(status))
         val error = toDomainError()
         val retried = retryAttempt > 0
         return when {
@@ -64,6 +65,21 @@ class BookingRepositoryImpl(
         }
     }
 }
+
+/**
+ * The booking already happened once we have a 2xx, so an unreadable body must not turn it into a failure:
+ * fall back to an empty response (the result is then decided by the status code alone).
+ */
+private suspend fun HttpResponse.bookingBodyOrEmpty(): BookingResponseDto =
+    try {
+        body<BookingResponseDto>()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught") _: Exception,
+    ) {
+        BookingResponseDto()
+    }
 
 /** `202` or `status: "waitlisted"` → waitlisted; otherwise booked. */
 fun BookingResponseDto.toDomain(status: HttpStatusCode): BookingResult {

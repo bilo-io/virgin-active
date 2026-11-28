@@ -31,7 +31,7 @@ suspend fun <T> apiCall(
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught") e: Throwable,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
         AppResult.Failure(e.toDomainError())
     }
