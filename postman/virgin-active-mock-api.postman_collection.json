@@ -1,0 +1,1975 @@
+{
+  "info": {
+    "_postman_id": "36a55712-5a0f-58e9-a40e-432672c7dd63",
+    "name": "Virgin Active Mock API",
+    "description": "Every endpoint of the Virgin Active take-home mock API, with tests.\n\n**Run everything:** select the *Virgin Active - Local* environment and run the collection top to bottom (Collection Runner, or `npx newman run`). Folders depend on earlier ones: Login stores tokens and Timetable picks class IDs.\n\n**Chaos:** by default the mock fails ~15% of protected requests with a 500 and delays them all by 0.5-3.5 s. The collection test script retries 500 `InternalServerError` and 429 responses up to `maxRetries` times. For fast, deterministic runs start the server with `CHAOS_FAILURE_RATE=0 CHAOS_LATENCY_RATE=0`.\n\n**Rate limit:** a token bucket of 60 requests that refills every second; a 429 carries `Retry-After: 1`.\n\nSee `docs/2-API.md` for the full reference.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Collection pre-request: reset retry flag; refresh the main user's access token when it is about to expire.",
+          "pm.variables.unset('_retrying');",
+          "",
+          "const url = pm.request.url.toString();",
+          "const isAuthCall = url.includes('/auth/');",
+          "const usesMainToken = !pm.request.auth || pm.request.auth.type === 'bearer' &&",
+          "    JSON.stringify(pm.request.auth.toJSON()).includes('{{accessToken}}');",
+          "const expiresAt = Number(pm.environment.get('accessTokenExpiresAt') || 0);",
+          "const refreshToken = pm.environment.get('refreshToken');",
+          "",
+          "if (!isAuthCall && usesMainToken && refreshToken && Date.now() > expiresAt - 15000) {",
+          "    pm.sendRequest({",
+          "        url: pm.environment.get('baseUrl') + '/auth/refresh',",
+          "        method: 'POST',",
+          "        header: { 'Content-Type': 'application/json' },",
+          "        body: { mode: 'raw', raw: JSON.stringify({ refreshToken }) }",
+          "    }, (err, res) => {",
+          "        if (err || res.code !== 200) {",
+          "            console.warn('Auto-refresh failed; run \"Auth > Login\" again.', err || res.code);",
+          "            return;",
+          "        }",
+          "        const b = res.json();",
+          "        pm.environment.set('accessToken', b.accessToken);",
+          "        pm.environment.set('refreshToken', b.refreshToken);",
+          "        pm.environment.set('accessTokenExpiresAt', Date.now() + b.expiresIn * 1000);",
+          "        console.log('Access token auto-refreshed');",
+          "    });",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Collection test: the mock injects random 500s (chaos) and rate-limits (429).",
+          "// Retry the same request up to `maxRetries` times so whole-collection runs stay green.",
+          "const code = pm.response.code;",
+          "let chaos = false;",
+          "try { chaos = code === 500 && pm.response.json().error === 'InternalServerError'; } catch (e) {}",
+          "const retryable = chaos || code === 429;",
+          "const key = '_retries_' + pm.info.requestId;",
+          "const tries = Number(pm.collectionVariables.get(key) || 0);",
+          "const max = Number(pm.environment.get('maxRetries') || 4);",
+          "",
+          "if (retryable && tries < max) {",
+          "    pm.collectionVariables.set(key, tries + 1);",
+          "    pm.variables.set('_retrying', true);",
+          "    console.log(`Retrying \"${pm.info.requestName}\" after ${code} (attempt ${tries + 1}/${max})`);",
+          "    if (pm.execution && pm.execution.setNextRequest) pm.execution.setNextRequest(pm.info.requestId);",
+          "    else postman.setNextRequest(pm.info.requestName);",
+          "} else {",
+          "    pm.collectionVariables.unset(key);",
+          "    pm.test('Response has an X-Request-ID header', () => pm.response.to.have.header('X-Request-ID'));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Docs",
+      "description": "Self-describing endpoints served by the mock. No auth.\n\n- `/swagger` \u2013 Swagger UI (HTML; the UI assets load from unpkg.com in a browser).\n- `/swagger/documentation.yaml` \u2013 the OpenAPI 3.1 document (served as **JSON** despite the `.yaml` name).\n- `/openapi.json` \u2013 the URL the readme gives; it is a **302 redirect** to the document above.",
+      "item": [
+        {
+          "name": "Swagger UI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/swagger",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "swagger"
+              ]
+            },
+            "description": "Swagger UI HTML page.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is HTML', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OpenAPI document",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/swagger/documentation.yaml",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "swagger",
+                "documentation.yaml"
+              ]
+            },
+            "description": "OpenAPI 3.1.1 document. Note: several `$ref`s point at schemas that are not defined (manifest block types, `kotlin.collections.ArrayList`).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is an OpenAPI 3.1 document', () => pm.expect(pm.response.json().openapi).to.match(/^3\\.1/));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OpenAPI (readme URL, redirects)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/openapi.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "openapi.json"
+              ]
+            },
+            "description": "The readme's documented URL. Responds `302 Found` with `Location: /swagger/documentation.yaml`. Postman follows redirects by default, so this ends in 200.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Auth",
+      "description": "Bearer-token auth with JWTs (HS256).\n\n| Token | Lifetime | Claims |\n|---|---|---|\n| access | `expiresIn` = **300 s** | `iss=vactive-mock-api`, `aud=vactive-mobile`, `sub`, `email`, `type=access`, `jti`, `exp` |\n| refresh | **24 h** | same minus `email`, `type=refresh` |\n\nBehaviour worth knowing:\n- **Refresh rotates**: the old refresh token is revoked on use.\n- **Logging in again revokes the user's previous refresh token** (one live refresh token per user).\n- The old access token keeps working until it expires; there is no revoke.\n- Usernames are **case-sensitive**.\n- `/auth/*` is rate-limited but not subject to chaos latency/failures.\n\n\"Login\" stores `accessToken`, `refreshToken` and `accessTokenExpiresAt` in the environment. The collection pre-request script auto-refreshes the access token when it is within 15 s of expiry.",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Sign in as the main test user (`{{username}}`). Stores the token pair and home club in the environment.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Returns a Bearer token pair', () => {",
+                  "    pm.expect(b.tokenType).to.eql('Bearer');",
+                  "    pm.expect(b.accessToken).to.be.a('string');",
+                  "    pm.expect(b.refreshToken).to.be.a('string');",
+                  "    pm.expect(b.expiresIn).to.be.a('number');",
+                  "});",
+                  "pm.test('Includes the user profile', () => {",
+                  "    pm.expect(b.user).to.include.keys('id', 'firstName', 'lastName', 'email', 'membershipTier', 'homeClub');",
+                  "    pm.expect(b.user.membershipTier).to.be.oneOf(['essential', 'premium', 'club']);",
+                  "});",
+                  "",
+                  "pm.environment.set('accessToken', b.accessToken);",
+                  "pm.environment.set('refreshToken', b.refreshToken);",
+                  "pm.environment.set('accessTokenExpiresAt', Date.now() + b.expiresIn * 1000);",
+                  "pm.environment.set('homeClubId', b.user.homeClub.id);",
+                  "pm.environment.set('userId', b.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Exchange the refresh token for a new pair. The old refresh token is invalidated (rotation); it is kept in `previousRefreshToken` so the next request can prove that.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('_oldRefresh', pm.environment.get('refreshToken'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Returns a new token pair', () => {",
+                  "    pm.expect(b).to.include.keys('accessToken', 'refreshToken', 'tokenType', 'expiresIn');",
+                  "    pm.expect(b.refreshToken).to.not.eql(pm.variables.get('_oldRefresh'));",
+                  "});",
+                  "pm.environment.set('previousRefreshToken', pm.variables.get('_oldRefresh'));",
+                  "pm.environment.set('accessToken', b.accessToken);",
+                  "pm.environment.set('refreshToken', b.refreshToken);",
+                  "pm.environment.set('accessTokenExpiresAt', Date.now() + b.expiresIn * 1000);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auth errors",
+          "description": "Negative cases for login and refresh. None of these change stored tokens.",
+          "item": [
+            {
+              "name": "Login - wrong password (401)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "`InvalidCredentials`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"not-the-password\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('_retrying')) {",
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Body is an ApiError', () => {",
+                      "    const b = pm.response.json();",
+                      "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                      "});",
+                      "pm.test('error is InvalidCredentials', () => pm.expect(pm.response.json().error).to.eql('InvalidCredentials'));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login - username wrong case (401)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Usernames are case-sensitive, so an upper-cased email is rejected.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{upperUsername}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set('upperUsername', pm.environment.get('username').toUpperCase());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('_retrying')) {",
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Body is an ApiError', () => {",
+                      "    const b = pm.response.json();",
+                      "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login - empty password (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "`ValidationFailed`, with `code: \"VALIDATION\"`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('_retrying')) {",
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Body is an ApiError', () => {",
+                      "    const b = pm.response.json();",
+                      "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                      "});",
+                      "pm.test('error is ValidationFailed', () => pm.expect(pm.response.json().error).to.eql('ValidationFailed'));",
+                      "pm.test('code is VALIDATION', () => pm.expect(pm.response.json().code).to.eql('VALIDATION'));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login - missing field (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "A missing property fails deserialisation: `BadRequest`, not `ValidationFailed`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{username}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('_retrying')) {",
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Body is an ApiError', () => {",
+                      "    const b = pm.response.json();",
+                      "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                      "});",
+                      "pm.test('error is BadRequest', () => pm.expect(pm.response.json().error).to.eql('BadRequest'));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login - malformed JSON (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "`BadRequest`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ not json",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('_retrying')) {",
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Body is an ApiError', () => {",
+                      "    const b = pm.response.json();",
+                      "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                      "});",
+                      "pm.test('error is BadRequest', () => pm.expect(pm.response.json().error).to.eql('BadRequest'));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refresh - rotated token (401)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Re-using the refresh token that \"Refresh tokens\" just rotated. `InvalidRefreshToken`: \"rotated or revoked\".",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{previousRefreshToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.environment.get('previousRefreshToken')) { pm.execution.skipRequest(); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('_retrying')) {",
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Body is an ApiError', () => {",
+                      "    const b = pm.response.json();",
+                      "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                      "});",
+                      "pm.test('error is InvalidRefreshToken', () => pm.expect(pm.response.json().error).to.eql('InvalidRefreshToken'));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refresh - garbage token (401)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "`InvalidRefreshToken`: \"invalid, malformed, or has expired\".",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"not-a-jwt\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('_retrying')) {",
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Body is an ApiError', () => {",
+                      "    const b = pm.response.json();",
+                      "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                      "});",
+                      "pm.test('error is InvalidRefreshToken', () => pm.expect(pm.response.json().error).to.eql('InvalidRefreshToken'));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refresh - access token instead (401)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "An access token is rejected as a refresh token (the `type` claim is checked).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{accessToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('_retrying')) {",
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Body is an ApiError', () => {",
+                      "    const b = pm.response.json();",
+                      "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                      "});",
+                      "pm.test('error is InvalidRefreshToken', () => pm.expect(pm.response.json().error).to.eql('InvalidRefreshToken'));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refresh - empty token (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "`ValidationFailed`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('_retrying')) {",
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Body is an ApiError', () => {",
+                      "    const b = pm.response.json();",
+                      "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                      "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                      "});",
+                      "pm.test('error is ValidationFailed', () => pm.expect(pm.response.json().error).to.eql('ValidationFailed'));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Profile",
+      "description": "The signed-in user's profile. Protected routes are subject to chaos (random 500s and 0.5-3.5 s latency by default).",
+      "item": [
+        {
+          "name": "Get my profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "Returns `UserProfile`. `homeClub.id` is the club to use for the timetable."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Profile shape', () => {",
+                  "    pm.expect(b).to.include.keys('id', 'firstName', 'lastName', 'email', 'membershipTier', 'homeClub');",
+                  "    pm.expect(b.homeClub).to.include.keys('id', 'name');",
+                  "});",
+                  "pm.test('Matches the logged-in user', () => pm.expect(b.email).to.eql(pm.environment.get('username')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my profile - no token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "No `Authorization` header: `Unauthorized`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is Unauthorized', () => pm.expect(pm.response.json().error).to.eql('Unauthorized'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my profile - invalid token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "A token with a bad signature: `Unauthorized`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "abc.def.ghi",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Home",
+      "description": "`GET /home/manifest` returns a server-driven list of `blocks`, discriminated by `type`. Block order, presence and optional fields differ per user. An `experimental` block with an arbitrary `payload` is always included: clients must skip unknown types.",
+      "item": [
+        {
+          "name": "Get home manifest",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/home/manifest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "home",
+                "manifest"
+              ]
+            },
+            "description": "Personalised home screen for the main user."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const known = ['greeting', 'hero', 'myClub', 'classCarousel', 'myRewards', 'myGoals', 'promotion'];",
+                  "pm.test('Has a blocks array', () => pm.expect(b.blocks).to.be.an('array').that.is.not.empty);",
+                  "pm.test('Every block has a type', () => b.blocks.forEach(x => pm.expect(x.type).to.be.a('string')));",
+                  "const unknown = b.blocks.filter(x => !known.includes(x.type)).map(x => x.type);",
+                  "if (unknown.length) console.log('Unknown block types (clients should skip):', unknown);",
+                  "const carousel = b.blocks.find(x => x.type === 'classCarousel');",
+                  "if (carousel) pm.test('Carousel items deep-link to classes', () => carousel.items.forEach(i => {",
+                  "    pm.expect(i.actionRef.type).to.eql('openClass');",
+                  "    pm.expect(i.actionRef.classId).to.include('::');",
+                  "}));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Timetable",
+      "description": "`GET /clubs/{clubId}/classes/timetable?date=YYYY-MM-DD` returns the **current** Monday-Sunday week (7 `days`). `date` only sets `selectedDate` and must fall in the current week.\n\n- `classId` is `{definitionId}::{YYYY-MM-DD}`, e.g. `sp-power-spin::2026-11-23`.\n- Datetimes carry the venue offset (`+02:00` Cape Town, `Z` London in winter). Render them as given.\n- Classes **within a day are not sorted by time**.\n- Any authenticated user can read any club's timetable.\n\n\"Get timetable (home club)\" picks `bookableClassId`, `fullClassId` and `pastClassId` for the Bookings folder.",
+      "item": [
+        {
+          "name": "Get timetable (home club)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/timetable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "timetable"
+              ]
+            },
+            "description": "The current week at the user's home club. Also picks class IDs for the Bookings folder."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Week shape', () => {",
+                  "    pm.expect(b).to.include.keys('clubId', 'weekStart', 'weekEnd', 'selectedDate', 'days');",
+                  "    pm.expect(b.days).to.have.lengthOf(7);",
+                  "});",
+                  "const all = b.days.flatMap(d => d.classes);",
+                  "pm.test('Every class has the ClassInstance fields', () => all.forEach(c => pm.expect(c).to.include.keys(",
+                  "    'classId', 'clubId', 'title', 'trainer', 'type', 'startsAt', 'endsAt', 'timezone',",
+                  "    'spots', 'available', 'waitlistCount', 'status', 'userBookingStatus')));",
+                  "// Pick classes for the Bookings folder. The week rolls with the clock, so these are chosen at run time.",
+                  "const now = Date.now();",
+                  "const future = all.filter(c => Date.parse(c.startsAt) > now + 60000);",
+                  "const bookable = future.find(c => c.status === 'available' && c.available > 0 && c.userBookingStatus === 'none');",
+                  "const full = future.find(c => c.status === 'full' && c.userBookingStatus === 'none');",
+                  "const past = all.find(c => Date.parse(c.startsAt) < now);",
+                  "pm.environment.set('bookableClassId', bookable ? bookable.classId : '');",
+                  "pm.environment.set('fullClassId', full ? full.classId : '');",
+                  "pm.environment.set('pastClassId', past ? past.classId : '');",
+                  "console.log('Picked', { bookable: bookable && bookable.classId, full: full && full.classId, past: past && past.classId });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get timetable for a date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/timetable?date={{today}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "timetable"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}",
+                  "description": "YYYY-MM-DD within the current week"
+                }
+              ]
+            },
+            "description": "`date` set to today. The response is still the whole week; only `selectedDate` changes."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('today', new Date().toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('selectedDate echoes the query', () => pm.expect(pm.response.json().selectedDate).to.eql(pm.variables.get('today')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get timetable - bad date format (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/timetable?date=28-11-2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "timetable"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "28-11-2026"
+                }
+              ]
+            },
+            "description": "`InvalidDate`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is InvalidDate', () => pm.expect(pm.response.json().error).to.eql('InvalidDate'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get timetable - date outside week (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/timetable?date=2000-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "timetable"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2000-01-01"
+                }
+              ]
+            },
+            "description": "`DateOutOfRange`. The message names the valid range."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is DateOutOfRange', () => pm.expect(pm.response.json().error).to.eql('DateOutOfRange'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get timetable - unknown club (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/club_does_not_exist/classes/timetable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "club_does_not_exist",
+                "classes",
+                "timetable"
+              ]
+            },
+            "description": "`ClubNotFound`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is ClubNotFound', () => pm.expect(pm.response.json().error).to.eql('ClubNotFound'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Bookings",
+      "description": "`POST` books (or waitlists) and `DELETE` cancels, on `/clubs/{clubId}/classes/{classId}/bookings`. No request body; the user comes from the JWT. Run \"4. Timetable > Get timetable (home club)\" first: it picks the class IDs. Requests are skipped when the week has no suitable class (e.g. late on Sunday).\n\n| Outcome | Status | Body |\n|---|---|---|\n| Booked | 201 | `BookingResponse`, `status: booked` |\n| Class full \u2192 waitlisted | 202 | `BookingResponse`, `status: waitlisted`, `waitlistPosition` |\n| Already booked / waitlisted | 409 | `AlreadyBooked` / `AlreadyWaitlisted` |\n| Class started | 422 | `ClassInPast` |\n| Unknown class or wrong club | 404 | `ClassNotFound` |\n| Unknown club | 404 | `ClubNotFound` |\n| Cancelled | 204 | empty |\n| Nothing to cancel | 404 | `BookingNotFound` |\n\nQuirks found by testing: booking a date **outside** the current week succeeds (201); cancelling a **past** booking succeeds (204); the API does not enforce the 12-hour cancellation warning; users can book at any club. Each happy-path booking here is cancelled again, so the folder can be re-run.",
+      "item": [
+        {
+          "name": "Book a class (201)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/{{bookableClassId}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "{{bookableClassId}}",
+                "bookings"
+              ]
+            },
+            "description": "Books the first future class with free spots."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('bookableClassId')) { console.log('No bookableClassId this week; skipping'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('BookingResponse shape', () => {",
+                  "    pm.expect(b).to.include.keys('bookingId', 'status', 'classInstance');",
+                  "    pm.expect(b.classInstance.classId).to.eql(pm.variables.replaceIn('{{bookableClassId}}'));",
+                  "});",
+                  "",
+                  "pm.test('Status booked', () => {",
+                  "    pm.expect(b.status).to.eql('booked');",
+                  "    pm.expect(b.classInstance.userBookingStatus).to.eql('booked');",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book same class again (409)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/{{bookableClassId}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "{{bookableClassId}}",
+                "bookings"
+              ]
+            },
+            "description": "`AlreadyBooked`."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('bookableClassId')) { console.log('No bookableClassId this week; skipping'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is AlreadyBooked', () => pm.expect(pm.response.json().error).to.eql('AlreadyBooked'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel booking (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/{{bookableClassId}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "{{bookableClassId}}",
+                "bookings"
+              ]
+            },
+            "description": "Cancels the booking made above. Clients should warn when this is within 12 h of `startsAt`."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('bookableClassId')) { console.log('No bookableClassId this week; skipping'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel again (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/{{bookableClassId}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "{{bookableClassId}}",
+                "bookings"
+              ]
+            },
+            "description": "`BookingNotFound`."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('bookableClassId')) { console.log('No bookableClassId this week; skipping'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is BookingNotFound', () => pm.expect(pm.response.json().error).to.eql('BookingNotFound'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join waitlist for full class (202)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/{{fullClassId}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "{{fullClassId}}",
+                "bookings"
+              ]
+            },
+            "description": "Booking a full class puts the user on the waitlist."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('fullClassId')) { console.log('No fullClassId this week; skipping'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+                  "const b = pm.response.json();",
+                  "pm.test('BookingResponse shape', () => {",
+                  "    pm.expect(b).to.include.keys('bookingId', 'status', 'classInstance');",
+                  "    pm.expect(b.classInstance.classId).to.eql(pm.variables.replaceIn('{{fullClassId}}'));",
+                  "});",
+                  "",
+                  "pm.test('Waitlisted with a position', () => {",
+                  "    pm.expect(b.status).to.eql('waitlisted');",
+                  "    pm.expect(b.waitlistPosition).to.be.a('number').and.above(0);",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join waitlist again (409)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/{{fullClassId}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "{{fullClassId}}",
+                "bookings"
+              ]
+            },
+            "description": "`AlreadyWaitlisted`."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('fullClassId')) { console.log('No fullClassId this week; skipping'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is AlreadyWaitlisted', () => pm.expect(pm.response.json().error).to.eql('AlreadyWaitlisted'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leave waitlist (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/{{fullClassId}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "{{fullClassId}}",
+                "bookings"
+              ]
+            },
+            "description": "The same DELETE leaves a waitlist."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('fullClassId')) { console.log('No fullClassId this week; skipping'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book a past class (422)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/{{pastClassId}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "{{pastClassId}}",
+                "bookings"
+              ]
+            },
+            "description": "`ClassInPast`."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('pastClassId')) { console.log('No pastClassId this week; skipping'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is ClassInPast', () => pm.expect(pm.response.json().error).to.eql('ClassInPast'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book unknown class (404)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/no-such-class::2026-01-01/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "no-such-class::2026-01-01",
+                "bookings"
+              ]
+            },
+            "description": "`ClassNotFound`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is ClassNotFound', () => pm.expect(pm.response.json().error).to.eql('ClassNotFound'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book at unknown club (404)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/club_does_not_exist/classes/any-class::2026-01-01/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "club_does_not_exist",
+                "classes",
+                "any-class::2026-01-01",
+                "bookings"
+              ]
+            },
+            "description": "`ClubNotFound`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "pm.test('error is ClubNotFound', () => pm.expect(pm.response.json().error).to.eql('ClubNotFound'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book without token (401)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{homeClubId}}/classes/any-class::2026-01-01/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{homeClubId}}",
+                "classes",
+                "any-class::2026-01-01",
+                "bookings"
+              ]
+            },
+            "description": "`Unauthorized`: auth is checked before the class lookup.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Body is an ApiError', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property('error').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('message').that.is.a('string');",
+                  "    pm.expect(b).to.have.property('requestId').that.is.a('string');",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Second user",
+      "description": "The second test user (`{{secondUsername}}`) has a different home club (London, `Z` offsets), the `essential` tier, a \"new member\" manifest (no rewards, a single goal with only `id` and `title`, a different block order) and no bookings. Requests here use `{{secondAccessToken}}` (folder-level auth), so the main user's tokens are untouched.",
+      "item": [
+        {
+          "name": "Login (second user)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Stores `secondAccessToken` and `secondHomeClubId`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{secondUsername}}\",\n  \"password\": \"{{secondPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Returns a Bearer token pair', () => {",
+                  "    pm.expect(b.tokenType).to.eql('Bearer');",
+                  "    pm.expect(b.accessToken).to.be.a('string');",
+                  "    pm.expect(b.refreshToken).to.be.a('string');",
+                  "    pm.expect(b.expiresIn).to.be.a('number');",
+                  "});",
+                  "pm.test('Includes the user profile', () => {",
+                  "    pm.expect(b.user).to.include.keys('id', 'firstName', 'lastName', 'email', 'membershipTier', 'homeClub');",
+                  "    pm.expect(b.user.membershipTier).to.be.oneOf(['essential', 'premium', 'club']);",
+                  "});",
+                  "",
+                  "pm.environment.set('secondAccessToken', b.accessToken);",
+                  "pm.environment.set('secondHomeClubId', b.user.homeClub.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get profile (second user)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "Profile for the second user."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is the second user', () => pm.expect(pm.response.json().email).to.eql(pm.environment.get('secondUsername')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get home manifest (second user)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/home/manifest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "home",
+                "manifest"
+              ]
+            },
+            "description": "A different manifest from the main user's."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const known = ['greeting', 'hero', 'myClub', 'classCarousel', 'myRewards', 'myGoals', 'promotion'];",
+                  "pm.test('Has a blocks array', () => pm.expect(b.blocks).to.be.an('array').that.is.not.empty);",
+                  "pm.test('Every block has a type', () => b.blocks.forEach(x => pm.expect(x.type).to.be.a('string')));",
+                  "const unknown = b.blocks.filter(x => !known.includes(x.type)).map(x => x.type);",
+                  "if (unknown.length) console.log('Unknown block types (clients should skip):', unknown);",
+                  "const carousel = b.blocks.find(x => x.type === 'classCarousel');",
+                  "if (carousel) pm.test('Carousel items deep-link to classes', () => carousel.items.forEach(i => {",
+                  "    pm.expect(i.actionRef.type).to.eql('openClass');",
+                  "    pm.expect(i.actionRef.classId).to.include('::');",
+                  "}));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get timetable (second user's club)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clubs/{{secondHomeClubId}}/classes/timetable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clubs",
+                "{{secondHomeClubId}}",
+                "classes",
+                "timetable"
+              ]
+            },
+            "description": "The current week at the second user's club."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('_retrying')) {",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Club matches', () => pm.expect(pm.response.json().clubId).to.eql(pm.environment.get('secondHomeClubId')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{secondAccessToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "variable": []
+}
