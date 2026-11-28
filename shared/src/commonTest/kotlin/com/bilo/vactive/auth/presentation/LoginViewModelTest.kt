@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -103,6 +104,7 @@ class LoginViewModelTest {
                     DomainError.InvalidCredentials to LoginError.InvalidCredentials,
                     DomainError.RateLimited(7.seconds) to LoginError.RateLimited(7),
                     DomainError.RateLimited(null) to LoginError.RateLimited(null),
+                    DomainError.RateLimited(0.seconds) to LoginError.RateLimited(null),
                     DomainError.Network to LoginError.Network,
                     DomainError.Timeout to LoginError.Timeout,
                     DomainError.Server("r") to LoginError.Server,
@@ -165,6 +167,20 @@ class LoginViewModelTest {
                 assertFalse(done.isLoading)
                 assertEquals(LoginError.Network, done.error)
             }
+        }
+
+    @Test
+    fun successKeepsTheFormLockedWhileRoutingAway() =
+        runTest {
+            val gated = GatedAuthRepository()
+            val vm = LoginViewModel(SessionManager(gated))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            vm.onUsernameChange("u")
+            vm.onPasswordChange("p")
+            vm.onSubmit()
+            gated.release(AppResult.Success(AuthFixtures.avidUser))
+            testScheduler.advanceUntilIdle()
+            assertTrue(vm.uiState.value.isLoading)
         }
 
     @Test

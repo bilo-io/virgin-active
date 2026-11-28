@@ -46,6 +46,7 @@ class LoginViewModel(
                 snapshot = current
                 current.copy(isLoading = true, error = null)
             } else {
+                snapshot = null
                 current
             }
         }
@@ -53,8 +54,11 @@ class LoginViewModel(
         viewModelScope.launch {
             // SessionManager trims the username; the password is sent exactly as typed.
             val result = sessionManager.login(attempt.username, attempt.password)
-            val error = result.errorOrNull()
-            form.update { it.copy(isLoading = false, error = error?.toLoginError()) }
+            // On success stay in `isLoading` until the shell routes away, so the form can't be re-submitted
+            // during the exit transition.
+            result.errorOrNull()?.let { error ->
+                form.update { it.copy(isLoading = false, error = error.toLoginError()) }
+            }
         }
     }
 
@@ -69,7 +73,7 @@ class LoginViewModel(
 internal fun DomainError.toLoginError(): LoginError =
     when (this) {
         DomainError.InvalidCredentials -> LoginError.InvalidCredentials
-        is DomainError.RateLimited -> LoginError.RateLimited(retryAfter?.inWholeSeconds)
+        is DomainError.RateLimited -> LoginError.RateLimited(retryAfter?.inWholeSeconds?.takeIf { it > 0 })
         DomainError.Network -> LoginError.Network
         DomainError.Timeout -> LoginError.Timeout
         is DomainError.Server -> LoginError.Server
