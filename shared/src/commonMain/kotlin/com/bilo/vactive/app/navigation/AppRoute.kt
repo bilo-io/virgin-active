@@ -24,6 +24,9 @@ sealed interface MainTabRoute {
     @Serializable
     data object Home : MainTabRoute
 
+    /** [clubId] `null` = the member's home club; Home's "view all" passes a club id. */
     @Serializable
-    data object Classes : MainTabRoute
+    data class Classes(
+        val clubId: String? = null,
+    ) : MainTabRoute
 }
