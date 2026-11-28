@@ -58,10 +58,20 @@ Every feature PR adds **unit tests and Roborazzi screenshot tests**, all headles
 - **Fixtures:** fake data mirrors real API responses. Put it in `<Feature>Fixtures` objects under
   `commonTest/.../testing` (next to `Fixtures` and `FixedClock`) so unit and screenshot tests share it.
 - **Fixed clock:** use `FixedClock` (defaults to `Fixtures.NOW`, Fri 15 May 2026). Never depend on real time.
-- **Screenshots:** render the stateless `XScreen` inside `VActiveTheme` with fixture state, one PNG per
-  screen and state (loading, content, error, empty; both test users where data differs). Class annotations:
-  `@RunWith(RobolectricTestRunner::class)`, `@GraphicsMode(NATIVE)`,
-  `@Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)`. See `AppShellScreenshotTest`.
+- **Screenshots:** extend `ScreenshotTest` (it carries the runner, `NATIVE` graphics and the Pixel 7 device; add no
+  class annotations). In each test, `setContent { XScreen(state) }` with fixture state, then `capture()`: one PNG per
+  screen and state (loading, content, error, empty; both test users where data differs). The base renders inside
+  `VActiveTheme`, turns ripples off and resets Koin. See `AppShellScreenshotTest`. For a state reached by
+  interaction, set `composeRule.mainClock.autoAdvance = false`, act, then `advanceTimeBy` a fixed amount.
+- **Screenshot SDK:** host tests run on API 36 (`src/androidHostTest/resources/robolectric.properties`) while
+  `compileSdk` is 37. On API 37 Robolectric copies the window from HWUI's asynchronous render thread, which under
+  load returns a blank frame. Don't raise it until that path is synchronous again.
+- **No thresholds:** never add a `changeThreshold` (or retries) to make a screenshot pass. A diff that comes and goes
+  is a determinism bug: fix the cause (time, animation, ripple, async load).
+- **Checking for flakes:** the build cache restores a green test task, so a rerun proves nothing. Use
+  `./gradlew :shared:verifyRoborazziAndroidHostTest --rerun-tasks --no-build-cache` and repeat it.
+- **UI behaviour tests** (`createComposeRule`, no screenshot) add `@get:Rule(order = 0) val koin = KoinIsolationRule()`
+  ahead of the compose rule (`order = 1`), so no test inherits another's Koin context.
 - **Baselines** are committed in `shared/src/androidHostTest/screenshots/`. A UI change re-records them and
   the PR body shows the new images (links to the PNGs on the branch with `?raw=true`).
 - CI fails on any screenshot diff and uploads the comparison images.

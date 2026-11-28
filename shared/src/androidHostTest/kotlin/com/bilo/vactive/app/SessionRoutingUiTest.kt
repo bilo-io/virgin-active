@@ -12,6 +12,7 @@ import com.bilo.vactive.auth.presentation.LoginTags
 import com.bilo.vactive.auth.presentation.LoginViewModel
 import com.bilo.vactive.testing.AuthFixtures
 import com.bilo.vactive.testing.FakeAuthRepository
+import com.bilo.vactive.testing.KoinIsolationRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,7 +28,10 @@ import kotlin.test.assertEquals
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-xxhdpi")
 class SessionRoutingUiTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val koin = KoinIsolationRule()
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
     private fun launch(auth: FakeAuthRepository) {

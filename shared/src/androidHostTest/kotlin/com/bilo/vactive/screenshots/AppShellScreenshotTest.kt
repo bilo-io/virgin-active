@@ -4,7 +4,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.bilo.vactive.app.MainScreen
 import com.bilo.vactive.booking.ClassDetailsScreen
-import com.github.takahirom.roborazzi.RoborazziOptions
 import org.junit.Test
 
 /**
@@ -21,13 +20,11 @@ class AppShellScreenshotTest : ScreenshotTest() {
     @Test
     fun mainClassesTab() {
         setContent { FakeKoin { MainScreen(onOpenClass = { _, _ -> }) } }
-        // Drive the clock by hand so the tab indicator and ripple have fully settled: no flaky frames.
+        // Drive the clock by hand so the tab indicator has fully settled: no in-between frames.
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Classes").performClick()
         composeRule.mainClock.advanceTimeBy(SETTLE_MILLIS)
-        // The ripple's last frame depends on real elapsed time during the click, which shifts with JVM warm-up
-        // when more tests share the fork; tolerate that sub-0.1 % residue rather than flake.
-        capture(RIPPLE_TOLERANT)
+        capture()
     }
 
     @Test
@@ -38,6 +35,3 @@ class AppShellScreenshotTest : ScreenshotTest() {
 }
 
 private const val SETTLE_MILLIS = 5_000L
-
-private val RIPPLE_TOLERANT =
-    RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.001f))
