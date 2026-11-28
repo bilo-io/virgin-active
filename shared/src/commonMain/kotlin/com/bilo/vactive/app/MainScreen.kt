@@ -17,6 +17,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.bilo.vactive.app.navigation.MainTabRoute
 import com.bilo.vactive.home.HomeScreen
 import com.bilo.vactive.resources.Res
@@ -24,7 +25,7 @@ import com.bilo.vactive.resources.ic_classes
 import com.bilo.vactive.resources.ic_home
 import com.bilo.vactive.resources.tab_classes
 import com.bilo.vactive.resources.tab_home
-import com.bilo.vactive.timetable.TimetableScreen
+import com.bilo.vactive.timetable.presentation.TimetableRoute
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -36,7 +37,7 @@ private enum class MainTab(
     val icon: DrawableResource,
 ) {
     Home(MainTabRoute.Home, Res.string.tab_home, Res.drawable.ic_home),
-    Classes(MainTabRoute.Classes, Res.string.tab_classes, Res.drawable.ic_classes),
+    Classes(MainTabRoute.Classes(), Res.string.tab_classes, Res.drawable.ic_classes),
 }
 
 /** The tabbed shell: a nested NavHost for Home and Classes under a bottom navigation bar. */
@@ -77,7 +78,9 @@ fun MainScreen(
             modifier = Modifier.padding(innerPadding),
         ) {
             composable<MainTabRoute.Home> { HomeScreen(onOpenClass = onOpenClass) }
-            composable<MainTabRoute.Classes> { TimetableScreen() }
+            composable<MainTabRoute.Classes> { entry ->
+                TimetableRoute(clubId = entry.toRoute<MainTabRoute.Classes>().clubId, onOpenClass = onOpenClass)
+            }
         }
     }
 }

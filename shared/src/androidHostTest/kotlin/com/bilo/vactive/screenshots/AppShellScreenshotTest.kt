@@ -44,7 +44,7 @@ class AppShellScreenshotTest {
 
     @Test
     fun mainClassesTab() {
-        composeRule.setContent { VActiveTheme { MainScreen(onOpenClass = { _, _ -> }) } }
+        composeRule.setContent { FakeKoin { VActiveTheme { MainScreen(onOpenClass = { _, _ -> }) } } }
         // Drive the clock by hand so the tab indicator and ripple have fully settled: no flaky frames.
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Classes").performClick()
