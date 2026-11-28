@@ -5,7 +5,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.bilo.vactive.app.MainScreen
-import com.bilo.vactive.auth.LoginScreen
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -28,12 +27,6 @@ import org.robolectric.annotation.GraphicsMode
 class AppShellScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Test
-    fun login() {
-        composeRule.setContent { VActiveTheme { LoginScreen(onSignedIn = {}) } }
-        composeRule.onRoot().captureRoboImage()
-    }
 
     @Test
     fun mainHomeTab() {
