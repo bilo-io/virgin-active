@@ -29,6 +29,7 @@ import kotlin.time.Instant
 internal class EventKitCalendarGateway : CalendarGateway {
     private val store = EKEventStore()
 
+    @Suppress("ReturnCount")
     override suspend fun addEvent(request: ReminderRequest): CalendarOutcome {
         if (!requestAccess()) return CalendarOutcome.PermissionDenied
         val calendar = store.defaultCalendarForNewEvents ?: return CalendarOutcome.Failed

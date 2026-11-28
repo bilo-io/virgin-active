@@ -23,12 +23,12 @@
     <string name="reminder_add_to_calendar">Add to Calendar</string>
     <string name="reminder_rationale">Allow notifications so we can remind you before your class starts.</string>
     <string name="reminder_allow">Allow</string>
-    <string name="reminder_denied">Notifications are turned off, so we can\'t remind you. Turn them on in Settings.</string>
+    <string name="reminder_denied">Notifications are turned off, so we can't remind you. Turn them on in Settings.</string>
     <string name="reminder_open_settings">Open Settings</string>
     <string name="reminder_calendar_opened">Calendar opened. Save the event there to finish.</string>
     <string name="reminder_calendar_added">Added to your calendar.</string>
     <string name="reminder_calendar_denied">Calendar access is turned off. Turn it on in Settings to add classes.</string>
     <string name="reminder_error_past">That reminder time has already passed. Pick a shorter lead time.</string>
-    <string name="reminder_error_schedule">We couldn\'t set the reminder. Please try again.</string>
-    <string name="reminder_error_calendar">We couldn\'t add the class to your calendar. Please try again.</string>
+    <string name="reminder_error_schedule">We couldn't set the reminder. Please try again.</string>
+    <string name="reminder_error_calendar">We couldn't add the class to your calendar. Please try again.</string>
 </resources>

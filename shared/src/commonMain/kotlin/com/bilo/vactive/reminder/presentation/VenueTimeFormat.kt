@@ -18,6 +18,7 @@ internal fun formatVenueTime(
     return "$day ${local.day} $month, $time"
 }
 
-private fun DayOfWeek.shortName() = name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+private fun DayOfWeek.shortName() = name.take(SHORT_NAME_LENGTH).lowercase().replaceFirstChar { it.uppercase() }
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private const val SHORT_NAME_LENGTH = 3

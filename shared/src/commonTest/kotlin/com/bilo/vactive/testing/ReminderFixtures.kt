@@ -2,11 +2,17 @@ package com.bilo.vactive.testing
 
 import com.bilo.vactive.reminder.domain.CalendarGateway
 import com.bilo.vactive.reminder.domain.CalendarOutcome
+import com.bilo.vactive.reminder.domain.LeadTime
 import com.bilo.vactive.reminder.domain.NotificationPermissions
 import com.bilo.vactive.reminder.domain.PermissionStatus
 import com.bilo.vactive.reminder.domain.ReminderNotification
 import com.bilo.vactive.reminder.domain.ReminderRequest
 import com.bilo.vactive.reminder.domain.ReminderScheduler
+import com.bilo.vactive.reminder.presentation.CalendarFeedback
+import com.bilo.vactive.reminder.presentation.LeadTimeOption
+import com.bilo.vactive.reminder.presentation.PermissionPrompt
+import com.bilo.vactive.reminder.presentation.ReminderError
+import com.bilo.vactive.reminder.presentation.ReminderUiState
 import kotlin.time.Instant
 
 /** Classes shaped like docs/2-API.md section 5: venue offset in `startsAt`, IANA `timezone`. */
@@ -82,4 +88,20 @@ class FakeNotificationPermissions(
     override fun openSettings() {
         settingsOpened++
     }
+}
+
+/** One [com.bilo.vactive.reminder.presentation.ReminderUiState] per visual state, shared by screenshot tests. */
+object ReminderUiStates {
+    private val options = LeadTime.entries.map { LeadTimeOption(it, enabled = true) }
+    val idle = ReminderUiState(leadTimeOptions = options)
+    val pickerOpen = idle.copy(pickerOpen = true)
+
+    /** Day-before is gone: the class is less than a day away. */
+    val pickerWithPastOption =
+        pickerOpen.copy(leadTimeOptions = options.map { it.copy(enabled = it.leadTime != LeadTime.Day1) })
+    val reminderSet = idle.copy(reminderTimeLabel = "Sat 16 May, 07:00")
+    val rationale = idle.copy(permissionPrompt = PermissionPrompt.Rationale)
+    val permissionDenied = idle.copy(permissionPrompt = PermissionPrompt.Denied)
+    val calendarOpened = idle.copy(calendarFeedback = CalendarFeedback.Opened)
+    val error = idle.copy(error = ReminderError.ScheduleFailed)
 }

@@ -8,7 +8,7 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
-/** Reminder feature bindings. Platform pieces (scheduler, calendar, permissions, settings) come from [reminderPlatformModule]. */
+/** Reminder bindings; the platform pieces come from [reminderPlatformModule]. */
 fun reminderModule(): Module =
     module {
         includes(reminderPlatformModule())

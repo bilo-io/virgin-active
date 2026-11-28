@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Suppress("TooManyFunctions") // one function per UI event
 class ReminderViewModel(
     private val request: ReminderRequest,
     private val repository: ReminderRepository,

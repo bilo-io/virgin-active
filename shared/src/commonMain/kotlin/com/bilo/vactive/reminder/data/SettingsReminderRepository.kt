@@ -42,6 +42,7 @@ class SettingsReminderRepository(
     override fun availableLeadTimes(request: ReminderRequest): List<LeadTime> =
         LeadTime.entries.filter { request.startsAt - it.duration > clock.now() }
 
+    @Suppress("ReturnCount")
     override suspend fun scheduleReminder(
         request: ReminderRequest,
         leadTime: LeadTime,
@@ -69,7 +70,7 @@ class SettingsReminderRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") e: Exception,
+            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
         ) {
             ScheduleResult.Failed
         }
@@ -86,7 +87,7 @@ class SettingsReminderRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") e: Exception,
+            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
         ) {
             CalendarOutcome.Failed
         }
