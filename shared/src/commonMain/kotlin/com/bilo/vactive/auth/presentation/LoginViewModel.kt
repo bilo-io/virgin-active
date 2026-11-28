@@ -24,9 +24,13 @@ class LoginViewModel(
     private val form = MutableStateFlow(LoginUiState())
 
     val uiState: StateFlow<LoginUiState> =
-        combine(form, sessionManager.state) { form, session ->
-            form.copy(sessionExpired = session is SessionState.LoggedOut && session.expired)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), form.value)
+        combine(form, sessionManager.state) { form, session -> form.withSession(session) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                // Seeded from the live session so the "expired" notice is there on the first frame.
+                form.value.withSession(sessionManager.state.value),
+            )
 
     fun onUsernameChange(value: String) = form.update { it.copy(username = value, error = null) }
 
@@ -53,6 +57,9 @@ class LoginViewModel(
             form.update { it.copy(isLoading = false, error = error?.toLoginError()) }
         }
     }
+
+    private fun LoginUiState.withSession(session: SessionState) =
+        copy(sessionExpired = session is SessionState.LoggedOut && session.expired)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
