@@ -1,5 +1,6 @@
 package com.bilo.vactive.screenshots
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -8,15 +9,21 @@ import com.bilo.vactive.app.MainScreen
 import com.bilo.vactive.auth.LoginScreen
 import com.bilo.vactive.booking.ClassDetailsScreen
 import com.bilo.vactive.core.ui.theme.VActiveTheme
+import com.bilo.vactive.home.presentation.homePresentationModule
+import com.bilo.vactive.testing.FixedClock
+import com.bilo.vactive.testing.fakeDataModule
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.compose.KoinApplication
+import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Clock
 
 /**
  * Headless screenshots of the app shell. Record: `./gradlew :shared:recordRoborazziAndroidHostTest`.
@@ -38,13 +45,13 @@ class AppShellScreenshotTest {
 
     @Test
     fun mainHomeTab() {
-        composeRule.setContent { VActiveTheme { MainScreen(onOpenClass = { _, _ -> }) } }
+        composeRule.setContent { VActiveTheme { WithKoin { MainScreen(onOpenClass = { _, _ -> }) } } }
         composeRule.onRoot().captureRoboImage()
     }
 
     @Test
     fun mainClassesTab() {
-        composeRule.setContent { VActiveTheme { MainScreen(onOpenClass = { _, _ -> }) } }
+        composeRule.setContent { VActiveTheme { WithKoin { MainScreen(onOpenClass = { _, _ -> }) } } }
         // Drive the clock by hand so the tab indicator and ripple have fully settled: no flaky frames.
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Classes").performClick()
@@ -60,6 +67,16 @@ class AppShellScreenshotTest {
             VActiveTheme { ClassDetailsScreen(clubId = "sea-point", classId = "deep-stretch-yoga", onBack = {}) }
         }
         composeRule.onRoot().captureRoboImage()
+    }
+}
+
+/** The Home tab resolves its ViewModel from Koin, so the shell needs the (fake) repositories bound. */
+@Composable
+private fun WithKoin(content: @Composable () -> Unit) {
+    KoinApplication(application = {
+        modules(fakeDataModule(), homePresentationModule, module { single<Clock> { FixedClock() } })
+    }) {
+        content()
     }
 }
 

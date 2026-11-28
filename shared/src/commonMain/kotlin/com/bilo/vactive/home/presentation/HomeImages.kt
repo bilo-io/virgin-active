@@ -18,22 +18,23 @@ import com.bilo.vactive.resources.img_swimming
 import com.bilo.vactive.resources.img_yoga
 import org.jetbrains.compose.resources.DrawableResource
 
+private val Images: Map<String, DrawableResource> =
+    mapOf(
+        "spin" to Res.drawable.img_spin,
+        "yoga" to Res.drawable.img_yoga,
+        "hiit" to Res.drawable.img_hiit,
+        "groupWorkout" to Res.drawable.img_group_workout,
+        "swimming" to Res.drawable.img_swimming,
+        "pilates" to Res.drawable.img_pilates,
+        "reward_smoothie" to Res.drawable.img_reward_smoothie,
+        "reward_retail" to Res.drawable.img_reward_retail,
+        "reward_guest" to Res.drawable.img_reward_guest,
+        "goal_classes" to Res.drawable.img_goal_classes,
+        "goal_spin" to Res.drawable.img_goal_spin,
+        "goal_explore" to Res.drawable.img_goal_explore,
+        "promo_summer_challenge" to Res.drawable.img_promo_summer_challenge,
+        "promo_welcome_bonus" to Res.drawable.img_promo_welcome_bonus,
+    )
+
 /** Maps the manifest's `imageRef` asset key to a bundled generic icon; anything unknown or missing is a placeholder. */
-internal fun imageResFor(imageRef: String?): DrawableResource =
-    when (imageRef) {
-        "spin" -> Res.drawable.img_spin
-        "yoga" -> Res.drawable.img_yoga
-        "hiit" -> Res.drawable.img_hiit
-        "groupWorkout" -> Res.drawable.img_group_workout
-        "swimming" -> Res.drawable.img_swimming
-        "pilates" -> Res.drawable.img_pilates
-        "reward_smoothie" -> Res.drawable.img_reward_smoothie
-        "reward_retail" -> Res.drawable.img_reward_retail
-        "reward_guest" -> Res.drawable.img_reward_guest
-        "goal_classes" -> Res.drawable.img_goal_classes
-        "goal_spin" -> Res.drawable.img_goal_spin
-        "goal_explore" -> Res.drawable.img_goal_explore
-        "promo_summer_challenge" -> Res.drawable.img_promo_summer_challenge
-        "promo_welcome_bonus" -> Res.drawable.img_promo_welcome_bonus
-        else -> Res.drawable.img_placeholder
-    }
+internal fun imageResFor(imageRef: String?): DrawableResource = Images[imageRef] ?: Res.drawable.img_placeholder
