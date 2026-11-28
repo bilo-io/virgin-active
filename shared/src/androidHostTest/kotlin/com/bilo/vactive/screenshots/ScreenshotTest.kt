@@ -26,7 +26,7 @@ import org.robolectric.util.ReflectionHelpers
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // One fixed device (412x915 dp, 420 dpi) so baselines only change when the UI does.
-@Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
+@Config(sdk = [36], qualifiers = RobolectricDeviceQualifiers.Pixel7)
 abstract class ScreenshotTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
