@@ -152,8 +152,24 @@ The mainstream choice for each job: depth goes into resilience and correctness, 
 | Network | Ktor client (OkHttp / Darwin) + `Auth` bearer (refresh on 401, single-flight) + proactive refresh · `HttpRequestRetry` (500/429, backoff + jitter, `Retry-After`) · `HttpTimeout` · `X-Request-ID` plugin |
 | Data | kotlinx.serialization (sealed `ManifestBlock`/`ActionRef` + `Unknown` fallback, `ignoreUnknownKeys`) · kotlinx-datetime (venue-local, no conversion) · `AppResult`/`DomainError` from `ApiError.error` |
 | Platform | `SecureTokenStore` expect/actual (Keychain / DataStore + Tink) · Multiplatform-Settings · reminders via `AlarmManager`/notifications + Calendar intent (Android), `UNUserNotificationCenter` + EventKit (iOS) · `imageRef` → bundled Compose Resources · Kermit logging |
-| Quality | kotlin.test, kotlinx-coroutines-test, Turbine, Ktor `MockEngine` · ktlint (Spotless) + detekt · GitHub Actions: lint, shared tests, Android build |
+| Quality | ktlint (Spotless) + detekt · GitHub Actions: lint, unit tests, UI/screenshot tests, Android build (see the test plan below) |
 | Left out on purpose | Local DB (SQLDelight/Room), multi-module setup / custom Gradle build plugins, MVI frameworks, Paging. Each is listed as a write-up "next step" |
+
+### Test plan (accepted 2026-11-28)
+
+Every feature ships with **unit tests and visual tests**. All of them run **headless** from Gradle, with no emulator or simulator, both locally and in CI. Playwright doesn't apply because it only drives web browsers; **Roborazzi** is the Compose equivalent for screenshots.
+
+| Layer | Tool | Runs | What it covers |
+|---|---|---|---|
+| Unit | `kotlin.test` + kotlinx-coroutines-test + **Turbine** + Ktor **`MockEngine`** | `./gradlew :shared:allTests` (JVM) | Parsing (unknown blocks and enums, optional fields), auth refresh / single-flight, retry and backoff on scripted 500/429, 409-as-success, 12-hour rule, timetable sorting, ViewModel state transitions |
+| UI behaviour | Compose UI test (`runComposeUiTest` / `createComposeRule`) | JVM via Robolectric | Screens render each state (loading, content, error, empty), buttons enable and disable, navigation intents fire |
+| Visual / screenshot | **Roborazzi** (Robolectric, headless) | `./gradlew recordRoborazziDebug` / `verifyRoborazziDebug` | A PNG per screen and state, for both test users' data, plus key components (each manifest block, class card, warning banner). Baselines committed; CI verifies and uploads the diffs as artifacts |
+| End to end (optional) | **Maestro** flows against the live mock | Android emulator, local only | Login → home → book → confirm → cancel, with screenshots. Optional because it needs an emulator (T7) |
+
+Rules:
+- Every PR that touches UI records or updates its Roborazzi baselines and shows the new screenshots in the PR body.
+- Screenshot tests use fixed fake data (fixtures based on the real API responses) and a fixed clock, so the images are deterministic.
+- CI fails on a screenshot diff and uploads the comparison images.
 
 ## 7. Deliverables checklist
 
@@ -161,7 +177,7 @@ The mainstream choice for each job: depth goes into resilience and correctness, 
 - [ ] Android builds and runs against `localhost:8080` (`10.0.2.2` from the emulator)
 - [ ] iOS builds (or the write-up explains why not)
 - [ ] F1–F5 meet the ACs in §2
-- [ ] Tests for the parts in §3
+- [ ] Unit, UI and Roborazzi screenshot tests per the test plan (§6), all green headless
 - [ ] Write-up:
   - [ ] How to run the client locally (incl. starting the mock, the chaos flags)
   - [ ] Approach: architecture, Compose Multiplatform choice, data management, trade-offs, "cool things"
