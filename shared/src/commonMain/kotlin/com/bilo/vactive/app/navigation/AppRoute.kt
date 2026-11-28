@@ -4,6 +4,10 @@ import kotlinx.serialization.Serializable
 
 /** Top-level destinations of the app's [androidx.navigation.NavHost]. Type-safe: arguments are fields. */
 sealed interface AppRoute {
+    /** Shown while the stored session is read; the session state routes away from it. */
+    @Serializable
+    data object Splash : AppRoute
+
     @Serializable
     data object Login : AppRoute
 
