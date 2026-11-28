@@ -31,14 +31,22 @@ internal class AndroidNotificationPermissions(
             else -> prefs.getString(KEY_LAST, null)?.let(PermissionStatus::valueOf) ?: PermissionStatus.NotDetermined
         }
 
+    @Suppress("ReturnCount")
     override suspend fun request(): PermissionStatus {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return status()
+        // A dialog is already up (double tap): wait for it instead of orphaning its caller.
+        pending?.let { return it.await() }
         val result = CompletableDeferred<PermissionStatus>()
         pending = result
         context.startActivity(
             Intent(context, NotificationPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
-        val status = result.await()
+        val status =
+            try {
+                result.await()
+            } finally {
+                pending = null
+            }
         prefs.edit().putString(KEY_LAST, status.name).apply()
         return status
     }
@@ -91,9 +99,29 @@ internal class NotificationPermissionActivity : Activity() {
         )
     }
 
+    // Closed without a result (back, task removed): report what we know so the caller never hangs.
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) AndroidNotificationPermissions.pending?.complete(currentStatus())
+    }
+
+    private fun currentStatus(): PermissionStatus =
+        when {
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED -> {
+                PermissionStatus.Granted
+            }
+
+            shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) -> {
+                PermissionStatus.NeedsRationale
+            }
+
+            else -> {
+                PermissionStatus.Denied
+            }
+        }
+
     private fun finishWith(status: PermissionStatus) {
         AndroidNotificationPermissions.pending?.complete(status)
-        AndroidNotificationPermissions.pending = null
         finish()
     }
 

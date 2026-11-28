@@ -133,6 +133,14 @@ class SettingsReminderRepositoryTest {
         }
 
     @Test
+    fun firedRemindersAreIgnoredOnLoad() =
+        runTest {
+            val reminder = scheduled(repository.scheduleReminder(capeTown))
+            clock.now = reminder.remindAt
+            assertFalse(newRepository().isReminderSetNow(capeTown.classId))
+        }
+
+    @Test
     fun reschedulingReplacesTheEarlierReminder() =
         runTest {
             repository.scheduleReminder(capeTown, LeadTime.Day1)

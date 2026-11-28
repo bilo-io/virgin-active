@@ -16,6 +16,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
@@ -33,6 +35,7 @@ class SettingsReminderRepository(
     private val clock: Clock,
 ) : ReminderRepository {
     private val stored = MutableStateFlow(load())
+    private val mutex = Mutex() // schedule/cancel are read-modify-write on the persisted map
 
     override fun observeReminder(classId: String): Flow<ScheduledReminder?> =
         stored.map { it[classId]?.toDomain()?.takeIf { reminder -> reminder.remindAt > clock.now() } }
@@ -56,29 +59,33 @@ class SettingsReminderRepository(
         if (status != PermissionStatus.Granted) return ScheduleResult.PermissionRequired(status)
 
         val reminder = ScheduledReminder(request.classId, remindAt, leadTime, request.timeZoneId)
-        return try {
-            scheduler.schedule(
-                ReminderNotification(
-                    reminderId = request.classId,
-                    title = request.title,
-                    body = notificationBody(request),
-                    fireAt = remindAt,
-                ),
-            )
-            persist(stored.value + (request.classId to reminder.toStored()))
-            ScheduleResult.Scheduled(reminder)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
-        ) {
-            ScheduleResult.Failed
+        return mutex.withLock {
+            try {
+                scheduler.schedule(
+                    ReminderNotification(
+                        reminderId = request.classId,
+                        title = request.title,
+                        body = notificationBody(request),
+                        fireAt = remindAt,
+                    ),
+                )
+                persist(stored.value + (request.classId to reminder.toStored()))
+                ScheduleResult.Scheduled(reminder)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            ) {
+                ScheduleResult.Failed
+            }
         }
     }
 
     override suspend fun cancelReminder(classId: String) {
-        runCatching { scheduler.cancel(classId) }.onFailure { if (it is CancellationException) throw it }
-        if (classId in stored.value) persist(stored.value - classId)
+        mutex.withLock {
+            runCatching { scheduler.cancel(classId) }.onFailure { if (it is CancellationException) throw it }
+            if (classId in stored.value) persist(stored.value - classId)
+        }
     }
 
     override suspend fun addToCalendar(request: ReminderRequest): CalendarOutcome =
@@ -101,10 +108,14 @@ class SettingsReminderRepository(
         stored.value = map
     }
 
+    // Reminders that already fired are dropped on load.
     private fun load(): Map<String, StoredReminder> =
-        settings.getStringOrNull(KEY)?.let { raw ->
-            runCatching { Json.decodeFromString<Map<String, StoredReminder>>(raw) }.getOrNull()
-        } ?: emptyMap()
+        settings
+            .getStringOrNull(KEY)
+            ?.let { raw ->
+                runCatching { Json.decodeFromString<Map<String, StoredReminder>>(raw) }.getOrNull()
+            }?.filterValues { it.remindAtEpochMillis > clock.now().toEpochMilliseconds() }
+            ?: emptyMap()
 
     private companion object {
         const val KEY = "reminder.scheduled"
