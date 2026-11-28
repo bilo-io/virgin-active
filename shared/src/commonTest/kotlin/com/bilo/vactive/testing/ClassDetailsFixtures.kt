@@ -24,6 +24,7 @@ object ClassDetailsFixtures {
     const val SOON_ID = "sp-rpm-spin::2026-05-15"
     const val PAST_ID = "sp-sunrise-yoga::2026-05-11"
 
+    @Suppress("LongParameterList") // mirrors the API's ClassInstance fields
     fun session(
         id: String = LATER_ID,
         title: String = "Power Spin",

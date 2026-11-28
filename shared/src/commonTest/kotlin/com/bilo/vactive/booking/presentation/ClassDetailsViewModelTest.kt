@@ -143,7 +143,10 @@ class ClassDetailsViewModelTest {
             assertEquals("Africa/Johannesburg", it.timeZoneId)
             assertEquals(Instant.parse("2026-05-16T06:00:00Z"), it.startsAt)
         }
-        assertEquals(PrimaryAction.LeaveWaitlist, viewModel(ClassDetailsFixtures.laterWaitlisted).state.value.primaryAction)
+        assertEquals(
+            PrimaryAction.LeaveWaitlist,
+            viewModel(ClassDetailsFixtures.laterWaitlisted).state.value.primaryAction,
+        )
     }
 
     @Test

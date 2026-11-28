@@ -53,16 +53,8 @@ class ClassDetailsViewModel(
 
     /** "Book class" and "Join waitlist": the server decides which one it becomes (`201` or `202`). */
     fun onBook() {
-        val session = current ?: return
-        val state = _state.value
-        if (state.isSubmitting || state.primaryAction !in BOOK_ACTIONS) return
-        if (session.isPast(clock.now())) {
-            // The server accepts some bookings it shouldn't; never send one for a class that has started.
-            notify(Notice.ClassInPast)
-            show(session)
-            return
-        }
-        val tappedBook = state.primaryAction == PrimaryAction.Book
+        val tappedBook = _state.value.primaryAction == PrimaryAction.Book
+        actionable(BOOK_ACTIONS) ?: return
         _state.update { it.copy(isSubmitting = true) }
         viewModelScope.launch {
             when (val result = bookings.book(clubId, classId)) {
@@ -74,18 +66,11 @@ class ClassDetailsViewModel(
 
     /** "Cancel booking" / "Leave waitlist": opens the confirmation, with the 12-hour warning when it applies. */
     fun onCancelClick() {
-        val session = current ?: return
-        val state = _state.value
-        if (state.isSubmitting || state.primaryAction !in CANCEL_ACTIONS) return
-        val now = clock.now()
-        if (session.isPast(now)) {
-            notify(Notice.ClassInPast)
-            show(session)
-            return
-        }
-        val leavingWaitlist = state.primaryAction == PrimaryAction.LeaveWaitlist
+        val leavingWaitlist = _state.value.primaryAction == PrimaryAction.LeaveWaitlist
+        val session = actionable(CANCEL_ACTIONS) ?: return
         // Only a booking can cost money: leaving a waitlist inside the window gets the plain confirmation.
-        val withinWindow = !leavingWaitlist && session.startsWithin(ClassSession.CANCELLATION_WARNING_WINDOW, now)
+        val withinWindow =
+            !leavingWaitlist && session.startsWithin(ClassSession.CANCELLATION_WARNING_WINDOW, clock.now())
         _state.update { it.copy(cancelPrompt = CancelPrompt(leavingWaitlist, withinWindow)) }
     }
 
@@ -104,6 +89,21 @@ class ClassDetailsViewModel(
         val retry = retryLast ?: return
         retryLast = null
         retry()
+    }
+
+    /**
+     * The class, if one of [allowed] is on offer and nothing is in flight. A class that has started since the screen
+     * loaded is never sent to the server (it accepts some writes it shouldn't): it flips to past instead.
+     */
+    private fun actionable(allowed: Set<PrimaryAction>): ClassSession? {
+        val session = current
+        val state = _state.value
+        val offered = session != null && !state.isSubmitting && state.primaryAction in allowed
+        if (offered && session.isPast(clock.now())) {
+            notify(Notice.ClassInPast)
+            show(session)
+        }
+        return session?.takeIf { offered && !it.isPast(clock.now()) }
     }
 
     private fun cancel(leavingWaitlist: Boolean) {
@@ -184,7 +184,10 @@ class ClassDetailsViewModel(
             viewModelScope.launch {
                 when (val result = timetable.timetable(clubId)) {
                     is AppResult.Success -> {
-                        val found = result.value.days.flatMap { it.classes }.firstOrNull { it.id == classId }
+                        val found =
+                            result.value.days
+                                .flatMap { it.classes }
+                                .firstOrNull { it.id == classId }
                         if (found == null) {
                             current = null
                             _state.update { ClassDetailsUiState(phase = ClassDetailsUiState.Phase.NotFound) }

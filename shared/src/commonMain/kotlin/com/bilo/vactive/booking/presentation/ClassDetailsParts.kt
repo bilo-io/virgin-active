@@ -36,19 +36,6 @@ import com.bilo.vactive.resources.class_details_full_explainer
 import com.bilo.vactive.resources.class_details_full_waitlist
 import com.bilo.vactive.resources.class_details_join_waitlist
 import com.bilo.vactive.resources.class_details_leave_waitlist
-import com.bilo.vactive.resources.class_details_notice_already_booked
-import com.bilo.vactive.resources.class_details_notice_already_waitlisted
-import com.bilo.vactive.resources.class_details_notice_booked
-import com.bilo.vactive.resources.class_details_notice_cancelled
-import com.bilo.vactive.resources.class_details_notice_failed
-import com.bilo.vactive.resources.class_details_notice_filled_up
-import com.bilo.vactive.resources.class_details_notice_filled_up_no_position
-import com.bilo.vactive.resources.class_details_notice_in_past
-import com.bilo.vactive.resources.class_details_notice_left_waitlist
-import com.bilo.vactive.resources.class_details_notice_not_found
-import com.bilo.vactive.resources.class_details_notice_nothing_to_cancel
-import com.bilo.vactive.resources.class_details_notice_waitlisted
-import com.bilo.vactive.resources.class_details_notice_waitlisted_no_position
 import com.bilo.vactive.resources.class_details_past
 import com.bilo.vactive.resources.class_details_spots_left
 import com.bilo.vactive.resources.class_details_time
@@ -57,7 +44,6 @@ import com.bilo.vactive.resources.class_details_waitlist_count
 import com.bilo.vactive.resources.class_details_waitlist_position
 import com.bilo.vactive.resources.class_details_waitlisted_banner
 import com.bilo.vactive.resources.class_details_warning_banner
-import com.bilo.vactive.resources.timetable_error_session_expired
 import com.bilo.vactive.timetable.presentation.typeLabel
 import org.jetbrains.compose.resources.stringResource
 
@@ -142,11 +128,19 @@ internal fun StatusSection(
 
             ClassDetailsStatus.Full -> {
                 InfoText(stringResource(Res.string.class_details_full_explainer))
-                PrimaryButton(stringResource(Res.string.class_details_join_waitlist), state.isSubmitting, actions.onBook)
+                PrimaryButton(
+                    stringResource(Res.string.class_details_join_waitlist),
+                    state.isSubmitting,
+                    actions.onBook,
+                )
             }
 
             ClassDetailsStatus.Booked -> {
-                Banner(stringResource(Res.string.class_details_booked_banner), status.successContainer, status.onSuccessContainer)
+                Banner(
+                    stringResource(Res.string.class_details_booked_banner),
+                    status.successContainer,
+                    status.onSuccessContainer,
+                )
                 if (details.startsSoon) {
                     Banner(
                         stringResource(Res.string.class_details_warning_banner),
@@ -157,7 +151,11 @@ internal fun StatusSection(
                 }
                 ConfirmationCard(state.confirmation?.bookingId)
                 details.reminder?.let { reminderContent(it) }
-                CancelButton(stringResource(Res.string.class_details_cancel_booking), state.isSubmitting, actions.onCancel)
+                CancelButton(
+                    stringResource(Res.string.class_details_cancel_booking),
+                    state.isSubmitting,
+                    actions.onCancel,
+                )
             }
 
             ClassDetailsStatus.Waitlisted -> {
@@ -174,7 +172,11 @@ internal fun StatusSection(
                     status.onWarningContainer,
                     detail = detail,
                 )
-                CancelButton(stringResource(Res.string.class_details_leave_waitlist), state.isSubmitting, actions.onCancel)
+                CancelButton(
+                    stringResource(Res.string.class_details_leave_waitlist),
+                    state.isSubmitting,
+                    actions.onCancel,
+                )
             }
 
             ClassDetailsStatus.Past -> {
@@ -287,37 +289,4 @@ private fun CancelButton(
 @Composable
 private fun SubmittingIndicator() {
     CircularProgressIndicator(modifier = Modifier.size(20.dp).testTag("submitting"), strokeWidth = 2.dp)
-}
-
-@Composable
-internal fun noticeText(notice: Notice): String =
-    when (notice) {
-        Notice.Booked -> stringResource(Res.string.class_details_notice_booked)
-        is Notice.Waitlisted -> waitlistedText(notice)
-        Notice.Cancelled -> stringResource(Res.string.class_details_notice_cancelled)
-        Notice.LeftWaitlist -> stringResource(Res.string.class_details_notice_left_waitlist)
-        Notice.AlreadyBooked -> stringResource(Res.string.class_details_notice_already_booked)
-        Notice.AlreadyWaitlisted -> stringResource(Res.string.class_details_notice_already_waitlisted)
-        Notice.ClassInPast -> stringResource(Res.string.class_details_notice_in_past)
-        Notice.ClassNotFound -> stringResource(Res.string.class_details_notice_not_found)
-        Notice.NothingToCancel -> stringResource(Res.string.class_details_notice_nothing_to_cancel)
-        Notice.SessionExpired -> stringResource(Res.string.timetable_error_session_expired)
-        is Notice.Failed -> {
-            if (notice.reason == ClassDetailsError.Unknown) {
-                stringResource(Res.string.class_details_notice_failed)
-            } else {
-                stringResource(errorMessage(notice.reason))
-            }
-        }
-    }
-
-@Composable
-private fun waitlistedText(notice: Notice.Waitlisted): String {
-    val position = notice.position
-    return when {
-        notice.filledUp && position != null -> stringResource(Res.string.class_details_notice_filled_up, position)
-        notice.filledUp -> stringResource(Res.string.class_details_notice_filled_up_no_position)
-        position != null -> stringResource(Res.string.class_details_notice_waitlisted, position)
-        else -> stringResource(Res.string.class_details_notice_waitlisted_no_position)
-    }
 }

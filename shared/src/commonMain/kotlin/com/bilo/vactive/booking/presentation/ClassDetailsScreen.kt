@@ -206,6 +206,10 @@ private fun CancelDialog(
             prompt.withinWarningWindow -> Res.string.class_details_cancel_warning_body
             else -> Res.string.class_details_cancel_body
         }
+    val confirmLabel =
+        if (prompt.leavingWaitlist) Res.string.class_details_leave_confirm else Res.string.class_details_cancel_confirm
+    val dismissLabel =
+        if (prompt.leavingWaitlist) Res.string.class_details_stay_waitlisted else Res.string.class_details_keep_booking
     AlertDialog(
         onDismissRequest = actions.onCancelDismiss,
         modifier = Modifier.testTag(if (prompt.withinWarningWindow) "cancel_warning_dialog" else "cancel_dialog"),
@@ -213,16 +217,12 @@ private fun CancelDialog(
         text = { Text(stringResource(body)) },
         confirmButton = {
             TextButton(onClick = actions.onCancelConfirm, modifier = Modifier.testTag("cancel_confirm")) {
-                val label =
-                    if (prompt.leavingWaitlist) Res.string.class_details_leave_confirm else Res.string.class_details_cancel_confirm
-                Text(stringResource(label), color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(confirmLabel), color = MaterialTheme.colorScheme.primary)
             }
         },
         dismissButton = {
             TextButton(onClick = actions.onCancelDismiss, modifier = Modifier.testTag("cancel_dismiss")) {
-                val label =
-                    if (prompt.leavingWaitlist) Res.string.class_details_stay_waitlisted else Res.string.class_details_keep_booking
-                Text(stringResource(label))
+                Text(stringResource(dismissLabel))
             }
         },
     )
