@@ -31,3 +31,7 @@ Pods/
 
 # Agent scratch
 SCRATCHPAD.md
+
+# Fleet orchestration (worktrees + board)
+.worktrees/
+.fleet/
