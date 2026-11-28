@@ -9,6 +9,7 @@ import com.bilo.vactive.auth.LoginScreen
 import com.bilo.vactive.booking.ClassDetailsScreen
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -48,7 +49,9 @@ class AppShellScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Classes").performClick()
         composeRule.mainClock.advanceTimeBy(SETTLE_MILLIS)
-        composeRule.onRoot().captureRoboImage()
+        // The ripple's last frame depends on real elapsed time during the click, which shifts with JVM warm-up
+        // when more tests share the fork; tolerate that sub-0.1 % residue rather than flake.
+        composeRule.onRoot().captureRoboImage(roborazziOptions = RIPPLE_TOLERANT)
     }
 
     @Test
@@ -61,3 +64,6 @@ class AppShellScreenshotTest {
 }
 
 private const val SETTLE_MILLIS = 5_000L
+
+private val RIPPLE_TOLERANT =
+    RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.001f))

@@ -17,6 +17,7 @@ multiplatform-settings = "1.3.0"
 kermit = "2.2.0"
 # Android local reminders (F4)
 androidx-work = "2.12.0"
+tink = "1.24.0"
 # Tests
 turbine = "1.2.1"
 junit = "4.13.2"
@@ -78,6 +79,8 @@ multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", vers
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatform-settings" }
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "androidx-work" }
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
+# AEAD for the Android token store (key wrapped by the Android Keystore)
+tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
 # Tests
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 junit = { module = "junit:junit", version.ref = "junit" }

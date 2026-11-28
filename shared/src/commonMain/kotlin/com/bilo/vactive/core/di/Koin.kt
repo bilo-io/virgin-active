@@ -1,7 +1,12 @@
 package com.bilo.vactive.core.di
 
+import com.bilo.vactive.auth.data.authDataModule
+import com.bilo.vactive.booking.data.bookingDataModule
 import com.bilo.vactive.core.config.AppConfig
+import com.bilo.vactive.core.network.networkModule
+import com.bilo.vactive.home.data.homeDataModule
 import com.bilo.vactive.reminder.reminderModule
+import com.bilo.vactive.timetable.data.timetableDataModule
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
@@ -23,7 +28,12 @@ fun initKoin(
     }
 
 /** Every module the app runs with. Feature tasks add their modules here. */
-fun appModules(config: AppConfig): List<Module> = listOf(coreModule(config), reminderModule())
+fun appModules(config: AppConfig): List<Module> =
+    listOf(coreModule(config), platformModule(), reminderModule()) + dataModules()
+
+/** The data layer: HTTP clients, session, and one repository module per feature (T1). */
+fun dataModules(): List<Module> =
+    listOf(networkModule, authDataModule, homeDataModule, timetableDataModule, bookingDataModule)
 
 /** App-wide singletons: configuration and the clock (inject it, never call `Clock.System` directly). */
 fun coreModule(config: AppConfig): Module =
