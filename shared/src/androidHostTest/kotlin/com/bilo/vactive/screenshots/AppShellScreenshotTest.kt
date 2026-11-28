@@ -44,8 +44,10 @@ class AppShellScreenshotTest {
     @Test
     fun mainClassesTab() {
         composeRule.setContent { VActiveTheme { MainScreen(onOpenClass = { _, _ -> }) } }
+        // Drive the clock by hand so the tab indicator and ripple have fully settled: no flaky frames.
+        composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Classes").performClick()
-        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(SETTLE_MILLIS)
         composeRule.onRoot().captureRoboImage()
     }
 
@@ -57,3 +59,5 @@ class AppShellScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 }
+
+private const val SETTLE_MILLIS = 5_000L
