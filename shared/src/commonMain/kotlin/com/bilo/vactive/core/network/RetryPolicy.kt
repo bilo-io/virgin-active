@@ -37,9 +37,6 @@ data class RetryPolicy(
     }
 
     companion object {
-        /** No retries, for tests that want to see a single failure. */
-        val None: RetryPolicy = RetryPolicy(maxRetries = 0)
-
         /** 429 Too Many Requests and the transient 5xx family (the mock's chaos sends 500). */
         val DEFAULT_RETRY_STATUSES: Set<Int> =
             setOf(
@@ -49,5 +46,8 @@ data class RetryPolicy(
                 HttpStatusCode.ServiceUnavailable.value,
                 HttpStatusCode.GatewayTimeout.value,
             )
+
+        /** No retries, for tests that want to see a single failure. */
+        val None: RetryPolicy = RetryPolicy(maxRetries = 0)
     }
 }
