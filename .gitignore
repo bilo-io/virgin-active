@@ -1,0 +1,33 @@
+# Third-party assessment package (87 MB zip + bundled JRE). Not ours to commit.
+vactive-mock-api-macos-arm64.zip
+vactive-mock-api-macos-arm64/
+
+# OS / IDE
+.DS_Store
+.idea/
+*.iml
+.vscode/
+.fleet/
+
+# Gradle / Kotlin / Android
+.gradle/
+build/
+.kotlin/
+local.properties
+captures/
+*.apk
+*.aab
+
+# iOS / Xcode
+xcuserdata/
+DerivedData/
+*.xcworkspace/xcuserdata/
+Pods/
+
+# Secrets / local env
+.env
+*.keystore
+*.jks
+
+# Agent scratch
+SCRATCHPAD.md
