@@ -100,7 +100,7 @@ internal fun ClassRow(
     }
 }
 
-private fun typeLabel(type: ClassType): StringResource =
+internal fun typeLabel(type: ClassType): StringResource =
     when (type) {
         ClassType.GROUP_WORKOUT -> Res.string.timetable_type_group_workout
         ClassType.YOGA -> Res.string.timetable_type_yoga
