@@ -12,5 +12,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<!-- F4: "Add to Calendar" saves one event. Write-only access is enough (iOS 17+); the plain key covers iOS 16. -->
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Virgin Active adds your booked class to your calendar. It never reads your existing events.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Virgin Active adds your booked class to your calendar.</string>
 </dict>
 </plist>
