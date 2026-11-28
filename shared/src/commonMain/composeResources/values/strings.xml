@@ -12,4 +12,23 @@
     <string name="class_details_title">Class Details</string>
     <string name="class_details_placeholder">Club %1$s, class %2$s</string>
     <string name="navigate_back">Back</string>
+    <string name="reminder_set">Set Reminder</string>
+    <string name="reminder_confirm">Confirm reminder</string>
+    <string name="reminder_picker_title">Remind me</string>
+    <string name="reminder_lead_15m">15 minutes before</string>
+    <string name="reminder_lead_1h">1 hour before</string>
+    <string name="reminder_lead_1d">1 day before</string>
+    <string name="reminder_is_set">Reminder set · %1$s</string>
+    <string name="reminder_remove">Remove</string>
+    <string name="reminder_add_to_calendar">Add to Calendar</string>
+    <string name="reminder_rationale">Allow notifications so we can remind you before your class starts.</string>
+    <string name="reminder_allow">Allow</string>
+    <string name="reminder_denied">Notifications are turned off, so we can't remind you. Turn them on in Settings.</string>
+    <string name="reminder_open_settings">Open Settings</string>
+    <string name="reminder_calendar_opened">Calendar opened. Save the event there to finish.</string>
+    <string name="reminder_calendar_added">Added to your calendar.</string>
+    <string name="reminder_calendar_denied">Calendar access is turned off. Turn it on in Settings to add classes.</string>
+    <string name="reminder_error_past">That reminder time has already passed. Pick a shorter lead time.</string>
+    <string name="reminder_error_schedule">We couldn't set the reminder. Please try again.</string>
+    <string name="reminder_error_calendar">We couldn't add the class to your calendar. Please try again.</string>
 </resources>
