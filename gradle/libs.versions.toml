@@ -15,6 +15,8 @@ kotlinx-serialization = "1.13.0"
 kotlinx-datetime = "0.8.0"
 multiplatform-settings = "1.3.0"
 kermit = "2.2.0"
+# Android local reminders (F4)
+androidx-work = "2.12.0"
 tink = "1.24.0"
 # Tests
 turbine = "1.2.1"
@@ -75,6 +77,7 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 # Storage + logging
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatform-settings" }
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatform-settings" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "androidx-work" }
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 # AEAD for the Android token store (key wrapped by the Android Keystore)
 tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
