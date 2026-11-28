@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -121,7 +121,8 @@ private fun TileRow(
         contentPadding = PaddingValues(horizontal = ScreenPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(tiles, key = { it.id }) { tile ->
+        // Keyed by position: server-supplied ids are not guaranteed unique and a duplicate key would crash.
+        itemsIndexed(tiles, key = { index, _ -> index }) { _, tile ->
             TileCard(tile, past = now != null && tile.isPast(now), interactive = interactive, onAction = onAction)
         }
     }
