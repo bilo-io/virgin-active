@@ -15,8 +15,6 @@ data class ClassDetailsUiState(
     val confirmation: BookingConfirmation? = null,
     /** The cancel / leave-waitlist confirmation dialog, when open. */
     val cancelPrompt: CancelPrompt? = null,
-    /** A one-off message for the snackbar; the screen calls `onNoticeShown` once it is displayed. */
-    val notice: Notice? = null,
     val error: ClassDetailsError? = null,
 ) {
     enum class Phase { Loading, Content, NotFound, Error }
@@ -74,7 +72,7 @@ data class CancelPrompt(
     val withinWarningWindow: Boolean,
 )
 
-/** Snackbar messages. [canRetry] adds a "Try again" action that calls `onRetryNotice`. */
+/** One-off snackbar messages (`ClassDetailsViewModel.notices`). [canRetry] adds "Try again" → `onRetryNotice`. */
 sealed interface Notice {
     val canRetry: Boolean get() = false
 

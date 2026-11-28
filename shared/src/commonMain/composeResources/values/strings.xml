@@ -70,7 +70,10 @@
     <string name="class_details_time">Time</string>
     <string name="class_details_availability">Availability</string>
     <string name="class_details_spots_left">%1$d of %2$d spots left</string>
-    <string name="class_details_full_waitlist">Full · %1$d on the waitlist</string>
+    <plurals name="class_details_full_waitlist">
+        <item quantity="one">Full · %1$d on the waitlist</item>
+        <item quantity="other">Full · %1$d on the waitlist</item>
+    </plurals>
     <string name="class_details_book">Book Class</string>
     <string name="class_details_join_waitlist">Join Waitlist</string>
     <string name="class_details_cancel_booking">Cancel Booking</string>
@@ -79,7 +82,10 @@
     <string name="class_details_booked_banner">You are booked for this class</string>
     <string name="class_details_waitlisted_banner">You are on the waitlist</string>
     <string name="class_details_waitlist_position">You are number %1$d on the waitlist.</string>
-    <string name="class_details_waitlist_count">%1$d people on the waitlist. We'll book you in if a spot opens up.</string>
+    <plurals name="class_details_waitlist_count">
+        <item quantity="one">%1$d person on the waitlist. We'll book you in if a spot opens up.</item>
+        <item quantity="other">%1$d people on the waitlist. We'll book you in if a spot opens up.</item>
+    </plurals>
     <string name="class_details_warning_banner">This class starts within 12 hours. Cancelling now means you may forfeit the cost of the class.</string>
     <string name="class_details_confirmed_title">Booking Confirmed!</string>
     <string name="class_details_booking_id">Booking ID: %1$s</string>

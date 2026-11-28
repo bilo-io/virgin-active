@@ -20,8 +20,11 @@ import com.bilo.vactive.timetable.domain.ClassSession
 import com.bilo.vactive.timetable.domain.ClassStatus
 import com.bilo.vactive.timetable.domain.UserBookingStatus
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -48,7 +51,15 @@ class ClassDetailsViewModelTest {
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @AfterTest
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        noticeScope.cancel()
+        Dispatchers.resetMain()
+    }
+
+    /** Every notice the view model sent, in order. */
+    private val notices = mutableListOf<Notice>()
+    private val noticeScope = CoroutineScope(Dispatchers.Unconfined)
+    private val lastNotice get() = notices.lastOrNull()
 
     private fun viewModel(
         vararg sessions: ClassSession,
@@ -64,7 +75,7 @@ class ClassDetailsViewModelTest {
             reminders = reminders,
             session = SessionManager(auth),
             clock = clock,
-        )
+        ).also { vm -> noticeScope.launch { vm.notices.collect { notices += it } } }
     }
 
     private fun serverNowHas(session: ClassSession) {
@@ -187,10 +198,10 @@ class ClassDetailsViewModelTest {
                 assertFalse(done.isSubmitting)
                 assertEquals(ClassDetailsStatus.Booked, done.details?.status)
                 assertEquals(BookingConfirmation("c8771da0", null), done.confirmation)
-                assertEquals(Notice.Booked, done.notice)
                 assertNotNull(done.details?.reminder)
             }
             assertEquals(listOf(ClassDetailsFixtures.CLUB_ID to LATER_ID), bookings.bookCalls)
+            assertEquals(listOf<Notice>(Notice.Booked), notices)
         }
 
     @Test
@@ -202,7 +213,7 @@ class ClassDetailsViewModelTest {
         val state = vm.state.value
         assertEquals(ClassDetailsStatus.Waitlisted, state.details?.status)
         assertEquals(BookingConfirmation("0472bb43", 4), state.confirmation)
-        assertEquals(Notice.Waitlisted(4, filledUp = false), state.notice)
+        assertEquals(Notice.Waitlisted(4, filledUp = false), lastNotice)
     }
 
     @Test
@@ -212,7 +223,7 @@ class ClassDetailsViewModelTest {
             AppResult.Success(BookingResult.Waitlisted(1, "w-1", ClassDetailsFixtures.laterWaitlisted))
         vm.onBook()
         assertEquals(ClassDetailsStatus.Waitlisted, vm.details.status)
-        assertEquals(Notice.Waitlisted(1, filledUp = true), vm.state.value.notice)
+        assertEquals(Notice.Waitlisted(1, filledUp = true), lastNotice)
     }
 
     @Test
@@ -225,7 +236,7 @@ class ClassDetailsViewModelTest {
         assertEquals(ClassDetailsStatus.Booked, vm.details.status)
         assertEquals(2, vm.details.available)
         assertEquals(BookingConfirmation(null, null), vm.state.value.confirmation)
-        assertEquals(Notice.Booked, vm.state.value.notice)
+        assertEquals(Notice.Booked, lastNotice)
     }
 
     @Test
@@ -234,7 +245,7 @@ class ClassDetailsViewModelTest {
         bookings.bookResult = AppResult.Failure(DomainError.AlreadyBooked)
         serverNowHas(ClassDetailsFixtures.laterBooked)
         vm.onBook()
-        assertEquals(Notice.AlreadyBooked, vm.state.value.notice)
+        assertEquals(Notice.AlreadyBooked, lastNotice)
         assertEquals(ClassDetailsStatus.Booked, vm.details.status)
     }
 
@@ -244,7 +255,7 @@ class ClassDetailsViewModelTest {
         bookings.bookResult = AppResult.Failure(DomainError.AlreadyWaitlisted)
         serverNowHas(ClassDetailsFixtures.laterWaitlisted)
         vm.onBook()
-        assertEquals(Notice.AlreadyWaitlisted, vm.state.value.notice)
+        assertEquals(Notice.AlreadyWaitlisted, lastNotice)
         assertEquals(ClassDetailsStatus.Waitlisted, vm.details.status)
     }
 
@@ -253,7 +264,7 @@ class ClassDetailsViewModelTest {
         val vm = viewModel(ClassDetailsFixtures.later)
         bookings.bookResult = AppResult.Failure(DomainError.ClassInPast)
         vm.onBook()
-        assertEquals(Notice.ClassInPast, vm.state.value.notice)
+        assertEquals(Notice.ClassInPast, lastNotice)
         assertEquals(2, timetable.calls.size)
     }
 
@@ -271,13 +282,12 @@ class ClassDetailsViewModelTest {
         val vm = viewModel(ClassDetailsFixtures.later)
         bookings.bookResult = AppResult.Failure(DomainError.RateLimited(retryAfter = 1.hours))
         vm.onBook()
-        val notice = assertNotNull(vm.state.value.notice)
+        val notice = assertNotNull(lastNotice)
         assertEquals(Notice.Failed(ClassDetailsError.RateLimited), notice)
         assertTrue(notice.canRetry)
         assertEquals(ClassDetailsStatus.Available, vm.details.status)
 
         bookings.bookResult = AppResult.Success(BookingResult.Booked("b-2", ClassDetailsFixtures.laterBooked))
-        vm.onNoticeShown()
         vm.onRetryNotice()
         assertEquals(2, bookings.bookCalls.size)
         assertEquals(ClassDetailsStatus.Booked, vm.details.status)
@@ -288,10 +298,10 @@ class ClassDetailsViewModelTest {
         val vm = viewModel(ClassDetailsFixtures.later)
         bookings.bookResult = AppResult.Failure(DomainError.Server("req-1"))
         vm.onBook()
-        assertEquals(Notice.Failed(ClassDetailsError.Server), vm.state.value.notice)
+        assertEquals(Notice.Failed(ClassDetailsError.Server), lastNotice)
         bookings.bookResult = AppResult.Failure(DomainError.Network)
         vm.onBook()
-        assertEquals(Notice.Failed(ClassDetailsError.Network), vm.state.value.notice)
+        assertEquals(Notice.Failed(ClassDetailsError.Network), lastNotice)
         assertFalse(vm.state.value.isSubmitting)
     }
 
@@ -316,8 +326,42 @@ class ClassDetailsViewModelTest {
         clock.now = Instant.parse("2026-05-16T06:01:00Z")
         vm.onBook()
         assertEquals(emptyList(), bookings.bookCalls)
-        assertEquals(Notice.ClassInPast, vm.state.value.notice)
+        assertEquals(Notice.ClassInPast, lastNotice)
         assertEquals(ClassDetailsStatus.Past, vm.details.status)
+    }
+
+    @Test
+    fun `an older refresh never overwrites a newer write`() {
+        val vm = viewModel(ClassDetailsFixtures.laterBooked)
+        // Cancel succeeds; its refresh is still waiting on the server when the user books again.
+        val slowTimetable = CompletableDeferred<Unit>()
+        timetable.gate = slowTimetable
+        serverNowHas(ClassDetailsFixtures.later)
+        vm.onCancelClick()
+        vm.onCancelConfirm()
+        bookings.bookResult = AppResult.Success(BookingResult.Booked("b-2", ClassDetailsFixtures.laterBooked))
+        vm.onBook()
+        slowTimetable.complete(Unit)
+        assertEquals(ClassDetailsStatus.Booked, vm.details.status)
+        assertEquals(BookingConfirmation("b-2", null), vm.state.value.confirmation)
+    }
+
+    @Test
+    fun `the not-found notice survives the refresh that shows not found`() {
+        val vm = viewModel(ClassDetailsFixtures.later)
+        bookings.bookResult = AppResult.Failure(DomainError.NotFound.Class)
+        timetable.result = AppResult.Success(week(ClassDetailsFixtures.past))
+        vm.onBook()
+        assertEquals(Notice.ClassNotFound, lastNotice)
+    }
+
+    @Test
+    fun `the same failure twice is reported twice`() {
+        val vm = viewModel(ClassDetailsFixtures.later)
+        bookings.bookResult = AppResult.Failure(DomainError.Network)
+        vm.onBook()
+        vm.onBook()
+        assertEquals(List<Notice>(2) { Notice.Failed(ClassDetailsError.Network) }, notices)
     }
 
     // Cancelling
@@ -359,7 +403,7 @@ class ClassDetailsViewModelTest {
         assertEquals(12, vm.details.available)
         assertNull(vm.state.value.confirmation)
         assertNull(vm.state.value.cancelPrompt)
-        assertEquals(Notice.Cancelled, vm.state.value.notice)
+        assertEquals(Notice.Cancelled, lastNotice)
     }
 
     @Test
@@ -383,7 +427,7 @@ class ClassDetailsViewModelTest {
         assertEquals(1, bookings.cancelCalls.size)
         assertEquals(listOf(SOON_ID), reminders.cancelled)
         assertEquals(ClassDetailsStatus.Full, vm.details.status)
-        assertEquals(Notice.LeftWaitlist, vm.state.value.notice)
+        assertEquals(Notice.LeftWaitlist, lastNotice)
     }
 
     @Test
@@ -393,9 +437,53 @@ class ClassDetailsViewModelTest {
         serverNowHas(ClassDetailsFixtures.later)
         vm.onCancelClick()
         vm.onCancelConfirm()
-        assertEquals(Notice.NothingToCancel, vm.state.value.notice)
+        assertEquals(Notice.NothingToCancel, lastNotice)
         assertEquals(listOf(LATER_ID), reminders.cancelled)
         assertEquals(ClassDetailsStatus.Available, vm.details.status)
+    }
+
+    @Test
+    fun `confirming after the class started never sends the cancel`() {
+        val vm = viewModel(ClassDetailsFixtures.soonBooked)
+        vm.onCancelClick()
+        clock.now = Instant.parse("2026-05-15T15:31:00Z")
+        vm.onCancelConfirm()
+        assertEquals(emptyList(), bookings.cancelCalls)
+        assertEquals(Notice.ClassInPast, lastNotice)
+        assertEquals(ClassDetailsStatus.Past, vm.details.status)
+    }
+
+    @Test
+    fun `retrying a failed cancel after the class started never sends it`() {
+        val vm = viewModel(ClassDetailsFixtures.soonBooked)
+        bookings.cancelResult = AppResult.Failure(DomainError.Network)
+        vm.onCancelClick()
+        vm.onCancelConfirm()
+        clock.now = Instant.parse("2026-05-15T15:31:00Z")
+        vm.onRetryNotice()
+        assertEquals(1, bookings.cancelCalls.size)
+        assertEquals(ClassDetailsStatus.Past, vm.details.status)
+    }
+
+    @Test
+    fun `a cancel 404 for the club keeps the reminder and says the class is gone`() {
+        val vm = viewModel(ClassDetailsFixtures.laterBooked)
+        bookings.cancelResult = AppResult.Failure(DomainError.NotFound.Club)
+        vm.onCancelClick()
+        vm.onCancelConfirm()
+        assertEquals(Notice.ClassNotFound, lastNotice)
+        assertEquals(emptyList(), reminders.cancelled)
+    }
+
+    @Test
+    fun `cancelling on a full class with a waitlist keeps it full`() {
+        val full = ClassDetailsFixtures.laterBooked.copy(available = 0, waitlistCount = 2, status = ClassStatus.FULL)
+        val vm = viewModel(full)
+        vm.onCancelClick()
+        timetable.result = AppResult.Failure(DomainError.Network)
+        vm.onCancelConfirm()
+        assertEquals(0, vm.details.available)
+        assertEquals(ClassDetailsStatus.Full, vm.details.status)
     }
 
     @Test
@@ -404,7 +492,7 @@ class ClassDetailsViewModelTest {
         bookings.cancelResult = AppResult.Failure(DomainError.Timeout)
         vm.onCancelClick()
         vm.onCancelConfirm()
-        assertEquals(Notice.Failed(ClassDetailsError.Timeout), vm.state.value.notice)
+        assertEquals(Notice.Failed(ClassDetailsError.Timeout), lastNotice)
         assertEquals(ClassDetailsStatus.Booked, vm.details.status)
         assertEquals(emptyList(), reminders.cancelled)
 

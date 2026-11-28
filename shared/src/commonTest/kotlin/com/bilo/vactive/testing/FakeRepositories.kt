@@ -74,12 +74,17 @@ class FakeTimetableRepository(
 ) : TimetableRepository {
     val calls = mutableListOf<Pair<String, LocalDate?>>()
 
+    /** When set, `timetable` suspends until it completes, then returns the result as it was when called. */
+    var gate: CompletableDeferred<Unit>? = null
+
     override suspend fun timetable(
         clubId: String,
         date: LocalDate?,
     ): AppResult<Timetable> {
         calls += clubId to date
-        return result
+        val answer = result
+        gate?.await()
+        return answer
     }
 }
 

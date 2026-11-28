@@ -14,9 +14,12 @@ import com.bilo.vactive.timetable.domain.ClassStatus
 import com.bilo.vactive.timetable.domain.TimetableRepository
 import com.bilo.vactive.timetable.domain.UserBookingStatus
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -41,6 +44,12 @@ class ClassDetailsViewModel(
     private val _state = MutableStateFlow(ClassDetailsUiState())
     val state: StateFlow<ClassDetailsUiState> = _state.asStateFlow()
 
+    // Buffered: a result that lands while the screen is in the background is shown when it comes back.
+    private val _notices = Channel<Notice>(Channel.BUFFERED)
+
+    /** One-off snackbar messages. */
+    val notices: Flow<Notice> = _notices.receiveAsFlow()
+
     private var current: ClassSession? = null
     private var loadJob: Job? = null
     private var retryLast: (() -> Unit)? = null
@@ -55,7 +64,7 @@ class ClassDetailsViewModel(
     fun onBook() {
         val tappedBook = _state.value.primaryAction == PrimaryAction.Book
         actionable(BOOK_ACTIONS) ?: return
-        _state.update { it.copy(isSubmitting = true) }
+        startWrite()
         viewModelScope.launch {
             when (val result = bookings.book(clubId, classId)) {
                 is AppResult.Success -> onBooked(result.value, tappedBook)
@@ -82,8 +91,6 @@ class ClassDetailsViewModel(
         cancel(prompt.leavingWaitlist)
     }
 
-    fun onNoticeShown() = _state.update { it.copy(notice = null) }
-
     /** The snackbar's "Try again": repeats the request that failed. */
     fun onRetryNotice() {
         val retry = retryLast ?: return
@@ -106,9 +113,10 @@ class ClassDetailsViewModel(
         return session?.takeIf { offered && !it.isPast(clock.now()) }
     }
 
+    /** Re-checked on confirm and on retry, not just when the dialog opened: the class may have started since. */
     private fun cancel(leavingWaitlist: Boolean) {
-        if (_state.value.isSubmitting) return
-        _state.update { it.copy(isSubmitting = true) }
+        actionable(CANCEL_ACTIONS) ?: return
+        startWrite()
         viewModelScope.launch {
             when (val result = bookings.cancel(clubId, classId)) {
                 is AppResult.Success -> {
@@ -120,17 +128,39 @@ class ClassDetailsViewModel(
                 }
 
                 is AppResult.Failure -> {
-                    if (result.error is DomainError.NotFound) {
-                        // Already gone on the server (cancelled elsewhere): drop the stale reminder too.
-                        reminders.cancelReminder(classId)
-                        notify(Notice.NothingToCancel)
-                        refresh()
-                    } else {
-                        notify(result.error.toNotice(), retry = { cancel(leavingWaitlist) })
-                    }
+                    onCancelFailed(result.error, leavingWaitlist)
                 }
             }
         }
+    }
+
+    private suspend fun onCancelFailed(
+        error: DomainError,
+        leavingWaitlist: Boolean,
+    ) {
+        when (error) {
+            DomainError.NotFound.Booking -> {
+                // Already gone on the server (cancelled elsewhere): drop the stale reminder too.
+                reminders.cancelReminder(classId)
+                notify(Notice.NothingToCancel)
+                refresh()
+            }
+
+            is DomainError.NotFound -> {
+                notify(error.toNotice())
+                refresh()
+            }
+
+            else -> {
+                notify(error.toNotice(), retry = { cancel(leavingWaitlist) })
+            }
+        }
+    }
+
+    /** A silent refresh started before this write could land after it with older data: drop it. */
+    private fun startWrite() {
+        loadJob?.cancel()
+        _state.update { it.copy(isSubmitting = true) }
     }
 
     private fun onBooked(
@@ -171,11 +201,15 @@ class ClassDetailsViewModel(
         retry: (() -> Unit)? = null,
     ) {
         retryLast = retry.takeIf { notice.canRetry }
-        _state.update { it.copy(isSubmitting = false, notice = notice) }
+        _state.update { it.copy(isSubmitting = false) }
+        _notices.trySend(notice)
     }
 
-    /** Re-reads the class without a spinner; a failure keeps what is on screen. */
-    private fun refresh() = load(showSpinner = false)
+    /** Re-reads the class without a spinner after a write; replaces any older refresh. A failure keeps the screen. */
+    private fun refresh() {
+        loadJob?.cancel()
+        load(showSpinner = false)
+    }
 
     private fun load(showSpinner: Boolean) {
         if (loadJob?.isActive == true) return
@@ -189,8 +223,7 @@ class ClassDetailsViewModel(
                                 .flatMap { it.classes }
                                 .firstOrNull { it.id == classId }
                         if (found == null) {
-                            current = null
-                            _state.update { ClassDetailsUiState(phase = ClassDetailsUiState.Phase.NotFound) }
+                            showNotFound()
                         } else {
                             show(found)
                         }
@@ -209,8 +242,7 @@ class ClassDetailsViewModel(
     ) {
         when {
             error is DomainError.NotFound -> {
-                current = null
-                _state.update { ClassDetailsUiState(phase = ClassDetailsUiState.Phase.NotFound) }
+                showNotFound()
             }
 
             showSpinner || current == null -> {
@@ -222,6 +254,11 @@ class ClassDetailsViewModel(
                 Unit
             }
         }
+    }
+
+    private fun showNotFound() {
+        current = null
+        _state.update { ClassDetailsUiState(phase = ClassDetailsUiState.Phase.NotFound) }
     }
 
     private fun show(session: ClassSession) {
@@ -260,15 +297,22 @@ private fun ClassSession.withUserStatus(waitlisted: Boolean): ClassSession =
         copy(userBookingStatus = UserBookingStatus.BOOKED)
     }
 
-/** Optimistic: the user's place is freed until the refetch shows the server's numbers. */
+/**
+ * Optimistic: the user's place is freed until the refetch shows the server's numbers. With a waitlist the server
+ * hands a freed spot to the next in line, so the class stays full.
+ */
 private fun ClassSession.afterCancel(): ClassSession =
     when (userBookingStatus) {
         UserBookingStatus.BOOKED -> {
-            copy(
-                userBookingStatus = UserBookingStatus.NONE,
-                available = (available + 1).coerceAtMost(spots),
-                status = if (status == ClassStatus.FULL) ClassStatus.AVAILABLE else status,
-            )
+            if (waitlistCount > 0) {
+                copy(userBookingStatus = UserBookingStatus.NONE)
+            } else {
+                copy(
+                    userBookingStatus = UserBookingStatus.NONE,
+                    available = (available + 1).coerceAtMost(spots),
+                    status = if (status == ClassStatus.FULL) ClassStatus.AVAILABLE else status,
+                )
+            }
         }
 
         UserBookingStatus.WAITLISTED -> {

@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -60,6 +61,7 @@ import com.bilo.vactive.resources.timetable_error_server
 import com.bilo.vactive.resources.timetable_error_session_expired
 import com.bilo.vactive.resources.timetable_error_timeout
 import com.bilo.vactive.resources.timetable_retry
+import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -87,10 +89,10 @@ fun ClassDetailsRoute(
                 onCancel = viewModel::onCancelClick,
                 onCancelConfirm = viewModel::onCancelConfirm,
                 onCancelDismiss = viewModel::onCancelDismiss,
-                onNoticeShown = viewModel::onNoticeShown,
                 onRetryNotice = viewModel::onRetryNotice,
             ),
         modifier = modifier,
+        notices = viewModel.notices,
         reminderContent = { request -> ReminderRoute(request) },
     )
 }
@@ -103,7 +105,6 @@ data class ClassDetailsActions(
     val onCancel: () -> Unit = {},
     val onCancelConfirm: () -> Unit = {},
     val onCancelDismiss: () -> Unit = {},
-    val onNoticeShown: () -> Unit = {},
     val onRetryNotice: () -> Unit = {},
 )
 
@@ -117,10 +118,11 @@ fun ClassDetailsScreen(
     state: ClassDetailsUiState,
     actions: ClassDetailsActions,
     modifier: Modifier = Modifier,
+    notices: Flow<Notice>? = null,
     reminderContent: @Composable (ReminderRequest) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
-    NoticeEffect(state.notice, snackbar, actions)
+    NoticeEffect(notices, snackbar, actions)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbar) },
@@ -175,17 +177,17 @@ private fun ContentBody(
 
 @Composable
 private fun NoticeEffect(
-    notice: Notice?,
+    notices: Flow<Notice>?,
     snackbar: SnackbarHostState,
     actions: ClassDetailsActions,
 ) {
-    if (notice == null) return
-    val message = noticeText(notice)
     val retryLabel = stringResource(Res.string.timetable_retry)
-    LaunchedEffect(notice) {
-        val result = snackbar.showSnackbar(message, actionLabel = retryLabel.takeIf { notice.canRetry })
-        actions.onNoticeShown()
-        if (result == SnackbarResult.ActionPerformed) actions.onRetryNotice()
+    val onRetry by rememberUpdatedState(actions.onRetryNotice)
+    LaunchedEffect(notices) {
+        notices?.collect { notice ->
+            val result = snackbar.showSnackbar(noticeText(notice), actionLabel = retryLabel.takeIf { notice.canRetry })
+            if (result == SnackbarResult.ActionPerformed) onRetry()
+        }
     }
 }
 

@@ -45,6 +45,7 @@ import com.bilo.vactive.resources.class_details_waitlist_position
 import com.bilo.vactive.resources.class_details_waitlisted_banner
 import com.bilo.vactive.resources.class_details_warning_banner
 import com.bilo.vactive.timetable.presentation.typeLabel
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -79,7 +80,7 @@ internal fun DetailsCard(details: ClassDetailsUi) {
         if (details.available > 0) {
             stringResource(Res.string.class_details_spots_left, details.available, details.spots)
         } else {
-            stringResource(Res.string.class_details_full_waitlist, details.waitlistCount)
+            pluralStringResource(Res.plurals.class_details_full_waitlist, details.waitlistCount, details.waitlistCount)
         }
     Column(
         modifier =
@@ -149,7 +150,8 @@ internal fun StatusSection(
                         Modifier.testTag("warning_banner"),
                     )
                 }
-                ConfirmationCard(state.confirmation?.bookingId)
+                // Only right after booking in this visit; an older booking just shows the banner.
+                state.confirmation?.let { ConfirmationCard(it.bookingId) }
                 details.reminder?.let { reminderContent(it) }
                 CancelButton(
                     stringResource(Res.string.class_details_cancel_booking),
@@ -164,7 +166,11 @@ internal fun StatusSection(
                     if (position != null) {
                         stringResource(Res.string.class_details_waitlist_position, position)
                     } else {
-                        stringResource(Res.string.class_details_waitlist_count, details.waitlistCount)
+                        pluralStringResource(
+                            Res.plurals.class_details_waitlist_count,
+                            details.waitlistCount,
+                            details.waitlistCount,
+                        )
                     }
                 Banner(
                     stringResource(Res.string.class_details_waitlisted_banner),
