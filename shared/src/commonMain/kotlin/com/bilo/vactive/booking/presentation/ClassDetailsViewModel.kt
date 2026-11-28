@@ -83,15 +83,10 @@ class ClassDetailsViewModel(
             show(session)
             return
         }
-        _state.update {
-            it.copy(
-                cancelPrompt =
-                    CancelPrompt(
-                        leavingWaitlist = state.primaryAction == PrimaryAction.LeaveWaitlist,
-                        withinWarningWindow = session.startsWithin(ClassSession.CANCELLATION_WARNING_WINDOW, now),
-                    ),
-            )
-        }
+        val leavingWaitlist = state.primaryAction == PrimaryAction.LeaveWaitlist
+        // Only a booking can cost money: leaving a waitlist inside the window gets the plain confirmation.
+        val withinWindow = !leavingWaitlist && session.startsWithin(ClassSession.CANCELLATION_WARNING_WINDOW, now)
+        _state.update { it.copy(cancelPrompt = CancelPrompt(leavingWaitlist, withinWindow)) }
     }
 
     fun onCancelDismiss() = _state.update { it.copy(cancelPrompt = null) }

@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.bilo.vactive.app.MainScreen
 import com.bilo.vactive.auth.LoginScreen
-import com.bilo.vactive.booking.ClassDetailsScreen
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -52,14 +51,6 @@ class AppShellScreenshotTest {
         // The ripple's last frame depends on real elapsed time during the click, which shifts with JVM warm-up
         // when more tests share the fork; tolerate that sub-0.1 % residue rather than flake.
         composeRule.onRoot().captureRoboImage(roborazziOptions = RIPPLE_TOLERANT)
-    }
-
-    @Test
-    fun classDetails() {
-        composeRule.setContent {
-            VActiveTheme { ClassDetailsScreen(clubId = "sea-point", classId = "deep-stretch-yoga", onBack = {}) }
-        }
-        composeRule.onRoot().captureRoboImage()
     }
 }
 

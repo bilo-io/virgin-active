@@ -9,7 +9,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.bilo.vactive.app.navigation.AppRoute
 import com.bilo.vactive.auth.LoginScreen
-import com.bilo.vactive.booking.ClassDetailsScreen
+import com.bilo.vactive.booking.presentation.ClassDetailsRoute
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 
 /** Root composable shared by Android (`MainActivity`) and iOS (`MainViewController`). */
@@ -43,7 +43,7 @@ fun VActiveApp(
             }
             composable<AppRoute.ClassDetails> { entry ->
                 val route = entry.toRoute<AppRoute.ClassDetails>()
-                ClassDetailsScreen(
+                ClassDetailsRoute(
                     clubId = route.clubId,
                     classId = route.classId,
                     onBack = { navController.popBackStack() },
