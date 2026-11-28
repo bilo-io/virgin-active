@@ -182,19 +182,14 @@ private fun TileContent(
 
 @Composable
 private fun TileIcon(imageRef: String?) {
-    Box(
-        Modifier.size(40.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.background, modifier = Modifier.size(40.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    painterResource(imageResFor(imageRef)),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.background, modifier = Modifier.size(40.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(imageResFor(imageRef)),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }
