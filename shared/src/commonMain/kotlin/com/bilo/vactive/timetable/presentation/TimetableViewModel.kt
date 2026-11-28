@@ -47,7 +47,7 @@ class TimetableViewModel(
     private val _effects = Channel<TimetableEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
-    private var loaded: Loaded? = null
+    private var loaded: LoadedTimetable? = null
     private var loadJob: Job? = null
 
     init {
@@ -56,7 +56,7 @@ class TimetableViewModel(
 
     fun onSelectDay(filter: DayFilter) {
         val current = loaded ?: return
-        _state.update { render(current, filter, it) }
+        _state.update { current.toUiState(filter, it) }
     }
 
     fun onRetry() = load(showSpinner = true)
@@ -88,9 +88,9 @@ class TimetableViewModel(
                 }
                 when (val result = repository.timetable(club.id)) {
                     is AppResult.Success -> {
-                        val data = Loaded(result.value, club.name, clock.now())
+                        val data = LoadedTimetable(result.value, club.name, clock.now())
                         loaded = data
-                        _state.update { render(data, it.selectionOrDefault(data), it).copy(isRefreshing = false) }
+                        _state.update { data.toUiState(it.selectionOrDefault(data), it).copy(isRefreshing = false) }
                     }
 
                     is AppResult.Failure -> {
@@ -124,85 +124,14 @@ class TimetableViewModel(
         return Club(id, home?.takeIf { it.id == id }?.name)
     }
 
-    private data class Loaded(
-        val timetable: Timetable,
-        val clubName: String?,
-        val now: Instant,
-    )
-
     /** Keeps the user's chip if it still exists in the new week; otherwise today's day, or All. */
-    private fun TimetableUiState.selectionOrDefault(data: Loaded): DayFilter {
+    private fun TimetableUiState.selectionOrDefault(data: LoadedTimetable): DayFilter {
         val dates = data.timetable.days.map { it.date }
         val current = selected
         val stillValid =
-            phase == TimetableUiState.Phase.Content && (current is DayFilter.All || current in dates.asFilters())
-        return if (stillValid) current else defaultFilter(data)
-    }
-
-    private fun List<LocalDate>.asFilters() = map { DayFilter.Day(it) }
-
-    private fun defaultFilter(data: Loaded): DayFilter {
-        val today = venueToday(data.timetable, data.now)
-        return if (today != null && data.timetable.day(today) != null) DayFilter.Day(today) else DayFilter.All
-    }
-
-    private fun render(
-        data: Loaded,
-        filter: DayFilter,
-        previous: TimetableUiState,
-    ): TimetableUiState {
-        val days = data.timetable.days
-        val shown =
-            when (filter) {
-                DayFilter.All -> days.filter { it.classes.isNotEmpty() }
-                is DayFilter.Day -> days.filter { it.date == filter.date }
-            }
-        return previous.copy(
-            phase = TimetableUiState.Phase.Content,
-            clubName = data.clubName,
-            chips =
-                listOf(DayChip(DayFilter.All, "All", "All days")) +
-                    days.map { DayChip(DayFilter.Day(it.date), it.date.shortWeekday(), it.date.spokenDate()) },
-            selected = filter,
-            sections =
-                shown.map { day ->
-                    DaySection(day.date, day.date.sectionHeader(), day.classes.map { it.toRow(data.now) })
-                },
-            error = null,
-        )
-    }
-
-    private fun ClassSession.toRow(now: Instant) =
-        ClassRowUi(
-            id = id,
-            clubId = clubId,
-            title = title,
-            trainer = trainer,
-            type = type,
-            timeRange = timeRange(startsAt, endsAt),
-            availability = availability(),
-            isPast = isPast(now),
-        )
-
-    private fun ClassSession.availability(): Availability =
-        when {
-            userBookingStatus == UserBookingStatus.BOOKED -> Availability.Booked
-            userBookingStatus == UserBookingStatus.WAITLISTED -> Availability.Waitlisted
-            status == ClassStatus.CANCELLED -> Availability.Cancelled
-            isFull -> Availability.Full
-            else -> Availability.Spots(available)
-        }
-
-    /** Today at the club (its IANA zone, else the offset the API sent), not on the device. */
-    private fun venueToday(
-        timetable: Timetable,
-        now: Instant,
-    ): LocalDate? {
-        val sample = timetable.days.firstNotNullOfOrNull { it.classes.firstOrNull() }
-        val zone =
-            sample?.timezone?.let { runCatching { TimeZone.of(it) }.getOrNull() }
-                ?: sample?.startsAt?.offset?.asTimeZone()
-        return zone?.let { now.toLocalDateTime(it).date } ?: timetable.selectedDate
+            phase == TimetableUiState.Phase.Content &&
+                (current is DayFilter.All || current in dates.map { DayFilter.Day(it) })
+        return if (stillValid) current else data.defaultFilter()
     }
 }
 

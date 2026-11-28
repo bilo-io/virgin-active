@@ -25,6 +25,8 @@ private val longMonths =
         "December",
     )
 
+private const val HOURS_ON_CLOCK = 12
+
 private fun DayOfWeek.index() = ordinal
 
 private fun Month.index() = ordinal
@@ -40,8 +42,8 @@ internal fun LocalDate.spokenDate(): String = "${longDays[dayOfWeek.index()]} $d
 
 /** 12-hour clock, no zero padding: "6:00 AM", "12:30 PM". The wall-clock time as given, never zone-converted. */
 internal fun LocalTime.clock12(): String {
-    val hour12 = if (hour % 12 == 0) 12 else hour % 12
-    val suffix = if (hour < 12) "AM" else "PM"
+    val hour12 = if (hour % HOURS_ON_CLOCK == 0) HOURS_ON_CLOCK else hour % HOURS_ON_CLOCK
+    val suffix = if (hour < HOURS_ON_CLOCK) "AM" else "PM"
     return "$hour12:${minute.toString().padStart(2, '0')} $suffix"
 }
 
