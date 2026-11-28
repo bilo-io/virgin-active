@@ -59,9 +59,12 @@ data class ClassRowUi(
     val availability: Availability,
     /** Started already: greyed out, not openable for booking. */
     val isPast: Boolean,
-)
+) {
+    /** Past and cancelled classes can't be booked: greyed out and not clickable. */
+    val isOpenable: Boolean get() = !isPast && availability != Availability.Cancelled
+}
 
-/** What the row's status slot shows. Precedence: booked, waitlisted, cancelled, full, spots. */
+/** What the row's status slot shows. Precedence: cancelled, booked, waitlisted, full, spots. */
 sealed interface Availability {
     data object Booked : Availability
 

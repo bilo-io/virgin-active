@@ -3,33 +3,15 @@ package com.bilo.vactive.timetable.presentation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,35 +21,17 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.resources.Res
 import com.bilo.vactive.resources.timetable_booked
 import com.bilo.vactive.resources.timetable_booked_description
 import com.bilo.vactive.resources.timetable_cancelled
 import com.bilo.vactive.resources.timetable_cancelled_description
-import com.bilo.vactive.resources.timetable_empty_day
-import com.bilo.vactive.resources.timetable_empty_week
-import com.bilo.vactive.resources.timetable_error_club_not_found
-import com.bilo.vactive.resources.timetable_error_date_out_of_range
-import com.bilo.vactive.resources.timetable_error_network
-import com.bilo.vactive.resources.timetable_error_no_home_club
-import com.bilo.vactive.resources.timetable_error_rate_limited
-import com.bilo.vactive.resources.timetable_error_server
-import com.bilo.vactive.resources.timetable_error_session_expired
-import com.bilo.vactive.resources.timetable_error_timeout
-import com.bilo.vactive.resources.timetable_error_unknown
-import com.bilo.vactive.resources.timetable_filter_all
-import com.bilo.vactive.resources.timetable_filter_all_description
 import com.bilo.vactive.resources.timetable_full
 import com.bilo.vactive.resources.timetable_full_description
-import com.bilo.vactive.resources.timetable_loading
+import com.bilo.vactive.resources.timetable_full_past
 import com.bilo.vactive.resources.timetable_past_description
-import com.bilo.vactive.resources.timetable_retry
 import com.bilo.vactive.resources.timetable_spots
-import com.bilo.vactive.resources.timetable_title
 import com.bilo.vactive.resources.timetable_trainer
 import com.bilo.vactive.resources.timetable_type_group_workout
 import com.bilo.vactive.resources.timetable_type_hiit
@@ -79,12 +43,9 @@ import com.bilo.vactive.resources.timetable_type_yoga
 import com.bilo.vactive.resources.timetable_waitlisted
 import com.bilo.vactive.resources.timetable_waitlisted_description
 import com.bilo.vactive.timetable.domain.ClassType
-import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
 
 @Composable
 internal fun ClassRow(
@@ -93,20 +54,20 @@ internal fun ClassRow(
 ) {
     val pastDescription = stringResource(Res.string.timetable_past_description)
     val colors = MaterialTheme.colorScheme
-    val contentColor = if (row.isPast) colors.onSurfaceVariant else colors.onSurface
+    val contentColor = if (!row.isOpenable) colors.onSurfaceVariant else colors.onSurface
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = if (row.isPast) colors.surfaceVariant else colors.surfaceContainerLow,
+        color = if (!row.isOpenable) colors.surfaceVariant else colors.surfaceContainerLow,
         contentColor = contentColor,
         modifier =
             Modifier
                 .fillMaxWidth()
                 .testTag("class_${row.id}")
                 .then(
-                    if (row.isPast) {
+                    if (!row.isOpenable) {
                         Modifier.semantics(mergeDescendants = true) {
                             disabled()
-                            contentDescription = pastDescription
+                            if (row.isPast) contentDescription = pastDescription
                         }
                     } else {
                         Modifier.clickable(onClick = onClick)
@@ -122,7 +83,7 @@ internal fun ClassRow(
                 Text(
                     text = row.timeRange,
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (row.isPast) contentColor else MaterialTheme.colorScheme.primary,
+                    color = if (!row.isOpenable) contentColor else MaterialTheme.colorScheme.primary,
                 )
                 Text(text = row.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
@@ -186,11 +147,12 @@ private fun AvailabilityLabel(
         }
 
         Availability.Full -> {
+            val fullDescription = stringResource(Res.string.timetable_full_description)
             Text(
-                text = stringResource(Res.string.timetable_full),
+                text = stringResource(if (isPast) Res.string.timetable_full_past else Res.string.timetable_full),
                 style = MaterialTheme.typography.labelMedium,
                 color = if (isPast) muted else MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("status_full"),
+                modifier = Modifier.testTag("status_full").semantics { contentDescription = fullDescription },
             )
         }
 

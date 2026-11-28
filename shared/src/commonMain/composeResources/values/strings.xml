@@ -15,6 +15,7 @@
         <item quantity="other">%1$d spots</item>
     </plurals>
     <string name="timetable_full">Full · Join waitlist</string>
+    <string name="timetable_full_past">Full</string>
     <string name="timetable_booked">Booked</string>
     <string name="timetable_waitlisted">Waitlisted</string>
     <string name="timetable_cancelled">Cancelled</string>

@@ -11,6 +11,7 @@ import com.bilo.vactive.testing.FakeAuthRepository
 import com.bilo.vactive.testing.FakeTimetableRepository
 import com.bilo.vactive.testing.FixedClock
 import com.bilo.vactive.testing.TimetableFixtures
+import com.bilo.vactive.timetable.domain.ClassStatus
 import com.bilo.vactive.timetable.domain.Timetable
 import com.bilo.vactive.timetable.domain.TimetableRepository
 import com.bilo.vactive.timetable.domain.UserBookingStatus
@@ -260,10 +261,82 @@ class TimetableViewModelTest {
     }
 
     @Test
-    fun `no home club is a terminal error`() {
-        val vm = viewModel(user = null)
-        assertEquals(TimetableError.NoHomeClub, vm.state.value.error)
+    fun `a signed-out session is a session error, a user without a club is a no-club error`() {
+        assertEquals(TimetableError.SessionExpired, viewModel(user = null).state.value.error)
+        val clubless = viewModel(user = AuthFixtures.avidUser.copy(homeClub = null))
+        assertEquals(TimetableError.NoHomeClub, clubless.state.value.error)
         assertTrue(repository.calls.isEmpty())
+    }
+
+    @Test
+    fun `a clock tick greys out a class that has started since the load`() {
+        clock.now = Instant.parse("2026-05-15T04:00:00Z")
+        val vm = viewModel()
+        assertFalse(
+            vm.state.value
+                .row("sp-deep-stretch::2026-05-15")
+                .isPast,
+        )
+        clock.now = Instant.parse("2026-05-15T05:30:00Z")
+        vm.onTick()
+        assertTrue(
+            vm.state.value
+                .row("sp-deep-stretch::2026-05-15")
+                .isPast,
+        )
+        assertFalse(
+            vm.state.value
+                .row("sp-deep-stretch::2026-05-15")
+                .isOpenable,
+        )
+        assertEquals(1, repository.calls.size)
+    }
+
+    @Test
+    fun `a cancelled class shows cancelled even if booked and is not openable`() {
+        val week = TimetableFixtures.seaPointWeek
+        repository.result =
+            AppResult.Success(
+                week.copy(
+                    days =
+                        week.days.map { day ->
+                            day.copy(
+                                classes =
+                                    day.classes.map {
+                                        if (it.id == "sp-rpm-spin::2026-05-15") {
+                                            it.copy(
+                                                status = ClassStatus.CANCELLED,
+                                                userBookingStatus = UserBookingStatus.BOOKED,
+                                            )
+                                        } else {
+                                            it
+                                        }
+                                    },
+                            )
+                        },
+                ),
+            )
+        val row = viewModel().state.value.row("sp-rpm-spin::2026-05-15")
+        assertEquals(Availability.Cancelled, row.availability)
+        assertFalse(row.isOpenable)
+    }
+
+    @Test
+    fun `returning to the tab retries a failed first load`() {
+        repository.result = AppResult.Failure(DomainError.Network)
+        val vm = viewModel()
+        repository.result = AppResult.Success(TimetableFixtures.seaPointWeek)
+        vm.onResume()
+        assertEquals(TimetableUiState.Phase.Content, vm.state.value.phase)
+    }
+
+    @Test
+    fun `a session that ended while away replaces stale rows with the error`() {
+        val vm = viewModel()
+        repository.result = AppResult.Failure(DomainError.SessionExpired)
+        vm.onResume()
+        assertEquals(TimetableUiState.Phase.Error, vm.state.value.phase)
+        assertEquals(TimetableError.SessionExpired, vm.state.value.error)
     }
 
     @Test

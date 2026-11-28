@@ -61,9 +61,9 @@ internal fun ClassSession.toRow(now: Instant) =
 
 internal fun ClassSession.availability(): Availability =
     when {
+        status == ClassStatus.CANCELLED -> Availability.Cancelled
         userBookingStatus == UserBookingStatus.BOOKED -> Availability.Booked
         userBookingStatus == UserBookingStatus.WAITLISTED -> Availability.Waitlisted
-        status == ClassStatus.CANCELLED -> Availability.Cancelled
         isFull -> Availability.Full
         else -> Availability.Spots(available)
     }

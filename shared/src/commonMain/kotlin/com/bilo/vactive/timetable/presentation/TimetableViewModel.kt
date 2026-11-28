@@ -6,25 +6,16 @@ import com.bilo.vactive.auth.domain.SessionManager
 import com.bilo.vactive.auth.domain.SessionState
 import com.bilo.vactive.core.domain.AppResult
 import com.bilo.vactive.core.domain.DomainError
-import com.bilo.vactive.timetable.domain.ClassSession
-import com.bilo.vactive.timetable.domain.ClassStatus
-import com.bilo.vactive.timetable.domain.Timetable
 import com.bilo.vactive.timetable.domain.TimetableRepository
-import com.bilo.vactive.timetable.domain.UserBookingStatus
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.asTimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 /**
  * Loads one club's current week and exposes it filtered by day.
@@ -44,8 +35,9 @@ class TimetableViewModel(
     private val _state = MutableStateFlow(TimetableUiState())
     val state: StateFlow<TimetableUiState> = _state.asStateFlow()
 
-    private val _effects = Channel<TimetableEffect>(Channel.BUFFERED)
-    val effects = _effects.receiveAsFlow()
+    // No replay: a failure while nobody collects (tab off-screen) is dropped, not shown later.
+    private val _effects = MutableSharedFlow<TimetableEffect>(extraBufferCapacity = 1)
+    val effects: Flow<TimetableEffect> = _effects
 
     private var loaded: LoadedTimetable? = null
     private var loadJob: Job? = null
@@ -55,9 +47,19 @@ class TimetableViewModel(
     }
 
     fun onSelectDay(filter: DayFilter) {
-        val current = loaded ?: return
+        val current = loaded?.withNow() ?: return
+        loaded = current
         _state.update { current.toUiState(filter, it) }
     }
+
+    /** Re-reads the clock so classes that started since the load grey out. The screen ticks each minute. */
+    fun onTick() {
+        val current = loaded?.withNow() ?: return
+        loaded = current
+        _state.update { if (it.phase == TimetableUiState.Phase.Content) current.toUiState(it.selected, it) else it }
+    }
+
+    private fun LoadedTimetable.withNow() = copy(now = clock.now())
 
     fun onRetry() = load(showSpinner = true)
 
@@ -69,8 +71,14 @@ class TimetableViewModel(
     }
 
     fun onResume() {
-        if (loaded == null || loadJob?.isActive == true) return
-        load(showSpinner = false)
+        if (loadJob?.isActive == true) return
+        val failed = _state.value.error
+        when {
+            loaded != null -> load(showSpinner = false)
+
+            // The first load failed (e.g. offline): try again when the user comes back instead of waiting for a tap.
+            failed?.canRetry == true -> load(showSpinner = true)
+        }
     }
 
     private fun load(
@@ -81,11 +89,17 @@ class TimetableViewModel(
         if (showSpinner) _state.update { TimetableUiState(phase = TimetableUiState.Phase.Loading) }
         loadJob =
             viewModelScope.launch {
-                val club = resolveClub()
-                if (club == null) {
-                    fail(TimetableError.NoHomeClub, showSpinner || loaded == null, reportFailure)
-                    return@launch
-                }
+                val club =
+                    when (val resolved = resolveClub()) {
+                        is ClubResolution.Found -> {
+                            resolved.club
+                        }
+
+                        is ClubResolution.Missing -> {
+                            fail(resolved.error, showSpinner || loaded == null, reportFailure)
+                            return@launch
+                        }
+                    }
                 when (val result = repository.timetable(club.id)) {
                     is AppResult.Success -> {
                         val data = LoadedTimetable(result.value, club.name, clock.now())
@@ -105,11 +119,12 @@ class TimetableViewModel(
         asScreen: Boolean,
         report: Boolean,
     ) {
-        if (asScreen) {
+        // A terminal error (session ended while away) must not hide behind stale rows.
+        if (asScreen || !error.canRetry) {
             _state.value = TimetableUiState(phase = TimetableUiState.Phase.Error, error = error)
         } else {
             _state.update { it.copy(isRefreshing = false) }
-            if (report) _effects.trySend(TimetableEffect.RefreshFailed(error))
+            if (report) _effects.tryEmit(TimetableEffect.RefreshFailed(error))
         }
     }
 
@@ -118,10 +133,31 @@ class TimetableViewModel(
         val name: String?,
     )
 
-    private fun resolveClub(): Club? {
-        val home = (session.state.value as? SessionState.LoggedIn)?.user?.homeClub
-        val id = clubId ?: home?.id ?: return null
-        return Club(id, home?.takeIf { it.id == id }?.name)
+    private sealed interface ClubResolution {
+        data class Found(
+            val club: Club,
+        ) : ClubResolution
+
+        data class Missing(
+            val error: TimetableError,
+        ) : ClubResolution
+    }
+
+    private fun resolveClub(): ClubResolution {
+        val user = (session.state.value as? SessionState.LoggedIn)?.user
+        val home = user?.homeClub
+        val id =
+            clubId ?: home?.id
+                ?: return ClubResolution.Missing(
+                    if (user ==
+                        null
+                    ) {
+                        TimetableError.SessionExpired
+                    } else {
+                        TimetableError.NoHomeClub
+                    },
+                )
+        return ClubResolution.Found(Club(id, home?.takeIf { it.id == id }?.name))
     }
 
     /** Keeps the user's chip if it still exists in the new week; otherwise today's day, or All. */
