@@ -1,11 +1,11 @@
 package com.bilo.vactive.app
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onAllNodesWithTag
 import com.bilo.vactive.auth.domain.SessionManager
 import com.bilo.vactive.auth.domain.SessionState
 import com.bilo.vactive.auth.presentation.LoginTags
@@ -16,8 +16,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.compose.KoinIsolatedContext
-import org.koin.dsl.koinApplication
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -69,7 +69,9 @@ class SessionRoutingUiTest {
         auth.sessionState.value = SessionState.LoggedOut(expired = true)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(LoginTags.SUBMIT).assertExists()
-        composeRule.waitUntil(3_000) { composeRule.onAllNodesWithTag(LoginTags.EXPIRED).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(
+            3_000,
+        ) { composeRule.onAllNodesWithTag(LoginTags.EXPIRED).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag(LoginTags.EXPIRED).assertExists()
     }
 

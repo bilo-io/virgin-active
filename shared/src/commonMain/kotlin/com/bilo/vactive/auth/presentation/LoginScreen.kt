@@ -162,11 +162,11 @@ fun LoginScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onSubmit() }),
                 trailingIcon = {
+                    val toggleLabel =
+                        if (state.passwordVisible) Res.string.login_hide_password else Res.string.login_show_password
                     TextButton(onClick = onTogglePasswordVisibility) {
                         Text(
-                            stringResource(
-                                if (state.passwordVisible) Res.string.login_hide_password else Res.string.login_show_password,
-                            ),
+                            stringResource(toggleLabel),
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }
@@ -203,8 +203,9 @@ private fun Notice(
     action: String? = null,
     onAction: () -> Unit = {},
 ) {
-    val container = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
-    val content = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    val colors = MaterialTheme.colorScheme
+    val container = if (isError) colors.errorContainer else colors.primaryContainer
+    val content = if (isError) colors.onErrorContainer else colors.onPrimaryContainer
     Surface(
         color = container,
         contentColor = content,
@@ -224,16 +225,35 @@ private fun Notice(
 @Composable
 private fun LoginError.message(): String =
     when (this) {
-        LoginError.InvalidCredentials -> stringResource(Res.string.login_error_invalid_credentials)
-        is LoginError.RateLimited ->
+        LoginError.InvalidCredentials -> {
+            stringResource(Res.string.login_error_invalid_credentials)
+        }
+
+        is LoginError.RateLimited -> {
             if (retryAfterSeconds != null) {
                 stringResource(Res.string.login_error_rate_limited, retryAfterSeconds)
             } else {
                 stringResource(Res.string.login_error_rate_limited_generic)
             }
-        LoginError.Network -> stringResource(Res.string.login_error_network)
-        LoginError.Timeout -> stringResource(Res.string.login_error_timeout)
-        LoginError.Server -> stringResource(Res.string.login_error_server)
-        LoginError.Validation -> stringResource(Res.string.login_error_validation)
-        LoginError.Unknown -> stringResource(Res.string.login_error_unknown)
+        }
+
+        LoginError.Network -> {
+            stringResource(Res.string.login_error_network)
+        }
+
+        LoginError.Timeout -> {
+            stringResource(Res.string.login_error_timeout)
+        }
+
+        LoginError.Server -> {
+            stringResource(Res.string.login_error_server)
+        }
+
+        LoginError.Validation -> {
+            stringResource(Res.string.login_error_validation)
+        }
+
+        LoginError.Unknown -> {
+            stringResource(Res.string.login_error_unknown)
+        }
     }

@@ -28,7 +28,8 @@ fun initKoin(
     }
 
 /** Every module the app runs with. Feature tasks add their modules here. */
-fun appModules(config: AppConfig): List<Module> = listOf(coreModule(config), platformModule()) + dataModules() + presentationModules()
+fun appModules(config: AppConfig): List<Module> =
+    listOf(coreModule(config), platformModule()) + dataModules() + presentationModules()
 
 /** The data layer: HTTP clients, session, and one repository module per feature (T1). */
 fun dataModules(): List<Module> =

@@ -36,7 +36,15 @@ class LoginScreenshotTest {
     }
 
     private fun screen(state: LoginUiState): @Composable () -> Unit =
-        { LoginScreen(state, onUsernameChange = {}, onPasswordChange = {}, onTogglePasswordVisibility = {}, onSubmit = {}) }
+        {
+            LoginScreen(
+                state,
+                onUsernameChange = {},
+                onPasswordChange = {},
+                onTogglePasswordVisibility = {},
+                onSubmit = {},
+            )
+        }
 
     @Test
     fun empty() = shoot(screen(LoginUiState()))
