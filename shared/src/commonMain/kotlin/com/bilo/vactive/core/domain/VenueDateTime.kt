@@ -31,7 +31,7 @@ data class VenueDateTime(
     override fun toString(): String = "$local$offset"
 
     companion object {
-        /** Parses ISO-8601 with an offset (`2026-11-23T06:00:00+02:00`, `2026-11-29T09:00:00Z`). Throws on bad input. */
+        /** Parses ISO-8601 with an offset (`2026-11-23T06:00:00+02:00`, `…T09:00:00Z`). Throws on bad input. */
         fun parse(iso: String): VenueDateTime {
             val components = DateTimeComponents.Formats.ISO_DATE_TIME_OFFSET.parse(iso)
             return VenueDateTime(components.toLocalDateTime(), components.toUtcOffset())

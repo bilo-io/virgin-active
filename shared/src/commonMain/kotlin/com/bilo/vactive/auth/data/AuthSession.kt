@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /**
  * The single owner of the token pair and the [SessionState].
@@ -49,7 +50,7 @@ class AuthSession(
                 StoredSession(
                     accessToken = login.accessToken,
                     refreshToken = login.refreshToken,
-                    accessTokenExpiresAtEpochMs = expiresAtEpochMs(login.expiresIn),
+                    accessTokenExpiresAtEpochMs = expiresAtEpochMs(clock, login.expiresIn),
                     user = login.user,
                 )
             store.write(session)
@@ -70,17 +71,11 @@ class AuthSession(
         }
 
     override suspend fun accessToken(): String? {
-        val session = mutex.withLock { ensureLoaded() } ?: return null
-        if (!session.isNearExpiry()) return session.accessToken
-        return mutex.withLock {
-            val latest = current ?: return@withLock null
-            if (!latest.isNearExpiry()) return@withLock latest.accessToken
-            when (val outcome = refreshLocked(latest)) {
-                is RefreshOutcome.Refreshed -> outcome.accessToken
-                RefreshOutcome.SessionEnded -> null
-                // Keep going with the old token; if the server rejects it, the reactive path tries again.
-                is RefreshOutcome.Failed -> latest.accessToken
-            }
+        val session = mutex.withLock { ensureLoaded() }
+        return if (session == null || !session.isNearExpiry(clock.now(), refreshMargin)) {
+            session?.accessToken
+        } else {
+            mutex.withLock { proactiveRefreshLocked() }
         }
     }
 
@@ -101,20 +96,47 @@ class AuthSession(
                     session.copy(
                         accessToken = result.value.accessToken,
                         refreshToken = result.value.refreshToken,
-                        accessTokenExpiresAtEpochMs = expiresAtEpochMs(result.value.expiresIn),
+                        accessTokenExpiresAtEpochMs = expiresAtEpochMs(clock, result.value.expiresIn),
                     )
                 store.write(refreshed)
                 current = refreshed
                 RefreshOutcome.Refreshed(refreshed.accessToken)
             }
-            is AppResult.Failure ->
+
+            is AppResult.Failure -> {
                 if (result.error.endsSession()) {
                     endLocked(expired = true)
                     RefreshOutcome.SessionEnded
                 } else {
                     RefreshOutcome.Failed(result.error)
                 }
+            }
         }
+
+    /** Must hold [mutex]. Re-checks expiry: another caller may have refreshed while we waited. */
+    private suspend fun proactiveRefreshLocked(): String? {
+        val latest = current
+        return when {
+            latest == null -> {
+                null
+            }
+
+            !latest.isNearExpiry(clock.now(), refreshMargin) -> {
+                latest.accessToken
+            }
+
+            else -> {
+                when (val outcome = refreshLocked(latest)) {
+                    is RefreshOutcome.Refreshed -> outcome.accessToken
+
+                    RefreshOutcome.SessionEnded -> null
+
+                    // Keep going with the old token; if the server rejects it, the reactive path tries again.
+                    is RefreshOutcome.Failed -> latest.accessToken
+                }
+            }
+        }
+    }
 
     private suspend fun endLocked(expired: Boolean) {
         store.clear()
@@ -133,16 +155,20 @@ class AuthSession(
         return current
     }
 
-    private fun StoredSession.isNearExpiry(): Boolean = clock.now() >= accessTokenExpiresAt - refreshMargin
-
-    private fun expiresAtEpochMs(expiresInSeconds: Long): Long =
-        (clock.now() + expiresInSeconds.seconds).toEpochMilliseconds()
-
-    /** 400/401 from `/auth/refresh` mean the refresh token is unusable; anything else may be transient. */
-    private fun DomainError.endsSession(): Boolean =
-        this is DomainError.SessionExpired || this is DomainError.Validation
-
     companion object {
         val DEFAULT_REFRESH_MARGIN: Duration = 15.seconds
     }
 }
+
+private fun StoredSession.isNearExpiry(
+    now: Instant,
+    margin: Duration,
+): Boolean = now >= accessTokenExpiresAt - margin
+
+private fun expiresAtEpochMs(
+    clock: Clock,
+    expiresInSeconds: Long,
+): Long = (clock.now() + expiresInSeconds.seconds).toEpochMilliseconds()
+
+/** 400/401 from `/auth/refresh` mean the refresh token is unusable; anything else may be transient. */
+private fun DomainError.endsSession(): Boolean = this is DomainError.SessionExpired || this is DomainError.Validation

@@ -50,11 +50,17 @@ class BookingRepositoryImpl(
         val error = toDomainError()
         val retried = retryAttempt > 0
         return when {
-            retried && error == DomainError.AlreadyBooked ->
+            retried && error == DomainError.AlreadyBooked -> {
                 AppResult.Success(BookingResult.Booked(bookingId = null, session = null))
-            retried && error == DomainError.AlreadyWaitlisted ->
+            }
+
+            retried && error == DomainError.AlreadyWaitlisted -> {
                 AppResult.Success(BookingResult.Waitlisted(position = null, bookingId = null, session = null))
-            else -> AppResult.Failure(error)
+            }
+
+            else -> {
+                AppResult.Failure(error)
+            }
         }
     }
 }

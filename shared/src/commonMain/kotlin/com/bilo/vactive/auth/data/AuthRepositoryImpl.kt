@@ -43,6 +43,5 @@ class AuthRepositoryImpl(
 class ProfileRepositoryImpl(
     private val client: HttpClient,
 ) : ProfileRepository {
-    override suspend fun me(): AppResult<User> =
-        apiCall<UserProfileDto> { client.get("me") }.map { it.toDomain() }
+    override suspend fun me(): AppResult<User> = apiCall<UserProfileDto> { client.get("me") }.map { it.toDomain() }
 }

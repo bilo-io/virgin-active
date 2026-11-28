@@ -11,15 +11,37 @@ fun ManifestResponseDto.toDomain(): HomeManifest = HomeManifest(blocks.mapNotNul
 /** `null` for blocks the UI should skip (experimental, unknown). */
 fun ManifestBlockDto.toDomain(): HomeBlock? =
     when (this) {
-        is ManifestBlockDto.Greeting -> HomeBlock.Greeting(title)
-        is ManifestBlockDto.Hero -> HomeBlock.Hero(title, subtitle)
-        is ManifestBlockDto.MyClub -> HomeBlock.MyClub(name, addressLine, openingHoursToday, phoneNumber)
-        is ManifestBlockDto.ClassCarousel ->
+        is ManifestBlockDto.Greeting -> {
+            HomeBlock.Greeting(title)
+        }
+
+        is ManifestBlockDto.Hero -> {
+            HomeBlock.Hero(title, subtitle)
+        }
+
+        is ManifestBlockDto.MyClub -> {
+            HomeBlock.MyClub(name, addressLine, openingHoursToday, phoneNumber)
+        }
+
+        is ManifestBlockDto.ClassCarousel -> {
             HomeBlock.ClassCarousel(title, viewAllAction?.toDomain(), items.map { it.toDomain() })
-        is ManifestBlockDto.MyRewards -> HomeBlock.Rewards(title, items.map { it.toDomain() })
-        is ManifestBlockDto.MyGoals -> HomeBlock.Goals(title, items.map { it.toDomain() })
-        is ManifestBlockDto.Promotion -> HomeBlock.Promotion(title, subtitle, imageRef)
-        is ManifestBlockDto.Experimental, is ManifestBlockDto.Unknown -> null
+        }
+
+        is ManifestBlockDto.MyRewards -> {
+            HomeBlock.Rewards(title, items.map { it.toDomain() })
+        }
+
+        is ManifestBlockDto.MyGoals -> {
+            HomeBlock.Goals(title, items.map { it.toDomain() })
+        }
+
+        is ManifestBlockDto.Promotion -> {
+            HomeBlock.Promotion(title, subtitle, imageRef)
+        }
+
+        is ManifestBlockDto.Experimental, is ManifestBlockDto.Unknown -> {
+            null
+        }
     }
 
 fun TileItemDto.toDomain(): Tile =

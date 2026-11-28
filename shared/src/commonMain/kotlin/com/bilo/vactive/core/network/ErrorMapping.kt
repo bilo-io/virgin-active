@@ -18,23 +18,29 @@ fun mapApiError(
     body: ApiErrorDto?,
     retryAfter: Duration? = null,
 ): DomainError =
-    when (body?.error) {
-        "InvalidCredentials" -> DomainError.InvalidCredentials
+    when (val error = body?.error) {
         "ValidationFailed", "BadRequest" -> DomainError.Validation(body.message)
-        "Unauthorized", "InvalidRefreshToken" -> DomainError.SessionExpired
-        "InvalidDate" -> DomainError.InvalidDate
-        "DateOutOfRange" -> DomainError.DateOutOfRange
-        "ClubNotFound" -> DomainError.NotFound.Club
-        "ClassNotFound" -> DomainError.NotFound.Class
-        "BookingNotFound" -> DomainError.NotFound.Booking
-        "UserNotFound" -> DomainError.NotFound.User
-        "AlreadyBooked" -> DomainError.AlreadyBooked
-        "AlreadyWaitlisted" -> DomainError.AlreadyWaitlisted
-        "ClassInPast" -> DomainError.ClassInPast
         "RateLimited" -> DomainError.RateLimited(retryAfter)
         "InternalServerError" -> DomainError.Server(body.requestId)
-        else -> mapStatus(status, body, retryAfter)
+        else -> errorsWithoutDetails[error] ?: mapStatus(status, body, retryAfter)
     }
+
+/** `ApiError.error` values that map to a fixed [DomainError]. */
+private val errorsWithoutDetails: Map<String, DomainError> =
+    mapOf(
+        "InvalidCredentials" to DomainError.InvalidCredentials,
+        "Unauthorized" to DomainError.SessionExpired,
+        "InvalidRefreshToken" to DomainError.SessionExpired,
+        "InvalidDate" to DomainError.InvalidDate,
+        "DateOutOfRange" to DomainError.DateOutOfRange,
+        "ClubNotFound" to DomainError.NotFound.Club,
+        "ClassNotFound" to DomainError.NotFound.Class,
+        "BookingNotFound" to DomainError.NotFound.Booking,
+        "UserNotFound" to DomainError.NotFound.User,
+        "AlreadyBooked" to DomainError.AlreadyBooked,
+        "AlreadyWaitlisted" to DomainError.AlreadyWaitlisted,
+        "ClassInPast" to DomainError.ClassInPast,
+    )
 
 @Suppress("MagicNumber") // HTTP status codes
 private fun mapStatus(

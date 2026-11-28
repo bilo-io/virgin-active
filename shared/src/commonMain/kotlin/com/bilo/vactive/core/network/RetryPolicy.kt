@@ -1,5 +1,6 @@
 package com.bilo.vactive.core.network
 
+import io.ktor.http.HttpStatusCode
 import kotlin.math.pow
 import kotlin.random.Random
 import kotlin.time.Duration
@@ -20,7 +21,7 @@ data class RetryPolicy(
     val baseDelay: Duration = 500.milliseconds,
     val maxDelay: Duration = 8.seconds,
     val jitter: Duration = 250.milliseconds,
-    val retryStatuses: Set<Int> = setOf(429, 500, 502, 503, 504),
+    val retryStatuses: Set<Int> = DEFAULT_RETRY_STATUSES,
     val random: Random = Random.Default,
 ) {
     init {
@@ -38,5 +39,15 @@ data class RetryPolicy(
     companion object {
         /** No retries, for tests that want to see a single failure. */
         val None: RetryPolicy = RetryPolicy(maxRetries = 0)
+
+        /** 429 Too Many Requests and the transient 5xx family (the mock's chaos sends 500). */
+        val DEFAULT_RETRY_STATUSES: Set<Int> =
+            setOf(
+                HttpStatusCode.TooManyRequests.value,
+                HttpStatusCode.InternalServerError.value,
+                HttpStatusCode.BadGateway.value,
+                HttpStatusCode.ServiceUnavailable.value,
+                HttpStatusCode.GatewayTimeout.value,
+            )
     }
 }

@@ -40,8 +40,14 @@ val BearerAuth =
                     request.headers[HttpHeaders.Authorization] = "Bearer ${outcome.accessToken}"
                     proceed(request)
                 }
-                RefreshOutcome.SessionEnded -> call
-                is RefreshOutcome.Failed -> throw TokenRefreshException(outcome.error)
+
+                RefreshOutcome.SessionEnded -> {
+                    call
+                }
+
+                is RefreshOutcome.Failed -> {
+                    throw TokenRefreshException(outcome.error)
+                }
             }
         }
     }
