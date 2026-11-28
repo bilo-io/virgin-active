@@ -115,7 +115,7 @@ shared/src/commonMain/kotlin/com/bilo/vactive/
 flowchart LR
   subgraph presentation
     Screen["XScreen (stateless)"] -- events --> VM["XViewModel"]
-    VM -- "StateFlow&lt;XUiState&gt;" --> Screen
+    VM -- "StateFlow of XUiState" --> Screen
   end
   subgraph domain
     Repo["XRepository (interface)"]
@@ -151,9 +151,10 @@ flowchart LR
   set, and every screen refetches on resume and on pull-to-refresh, so booking changes made on Class Details show
   up on Home and the Timetable when you go back. A local DB is the first thing I'd add for offline support
   (see §6).
-- **No class-by-id endpoint.** Class Details finds its class by id in the club's current timetable, and after
-  every write takes the fresh `classInstance` from the booking response, then refetches. A newer write cancels any
-  refetch still in flight, so an older response can't overwrite newer state.
+- **No class-by-id endpoint.** Class Details finds its class by id in the club's current timetable. After a
+  booking it shows the `classInstance` from the response; when there is none (a retried 409) or after a cancel,
+  it refetches without a spinner. A newer write cancels any refetch still in flight, so an older response can't
+  overwrite newer state.
 - **Tokens** live in one encrypted blob (access + refresh + expiry + user), written atomically before the new
   pair is used. Android: Tink AES-256-GCM with the keyset wrapped by an Android Keystore key. iOS: Keychain,
   `AfterFirstUnlockThisDeviceOnly`.
@@ -168,7 +169,7 @@ user. This is where most of the depth went.
 
 | Concern | What the client does | Where |
 |---|---|---|
-| **Auth** | My own ~40-line `BearerAuth` Ktor plugin instead of Ktor's `Auth { bearer }`: Ktor caches `loadTokens`, so it can't refresh proactively from a clock, and login/logout would need outside `clearToken()` calls | `core/network/BearerAuth.kt` |
+| **Auth** | My own small `BearerAuth` Ktor plugin (one ~50-line file) instead of Ktor's `Auth { bearer }`: Ktor caches `loadTokens`, so it can't refresh proactively from a clock, and login/logout would need outside `clearToken()` calls | `core/network/BearerAuth.kt` |
 | Proactive refresh | Refresh when the access token is within **15 s** of its locally tracked expiry (the API's `401` can't tell expired from invalid) | `AuthSession.DEFAULT_REFRESH_MARGIN` |
 | Reactive refresh | On a `401`, refresh once and replay the request | `BearerAuth`, `AuthSession` |
 | **Single-flight** | One `Mutex` serialises every refresh. A caller whose failed token is no longer current just takes the new one, so **5 concurrent 401s cause exactly 1 `/auth/refresh`** (tested) | `AuthSession` |
@@ -276,7 +277,7 @@ integrations, which I checked by hand on the emulator.
 | One `shared` module, packaged by feature | Fast to build and navigate at this size | Feature boundaries are conventions, not compiler-enforced |
 | No local database | The API is small and current-week only; refetch on resume is simple and always correct | No offline mode, a spinner on cold start |
 | Plain ViewModel + `StateFlow`, no MVI framework | The pattern is small enough to read in one file | Each ViewModel repeats a little boilerplate |
-| Own `BearerAuth` instead of Ktor `Auth` | Proactive refresh from a clock and clean login/logout | ~40 lines I own and test |
+| Own `BearerAuth` instead of Ktor `Auth` | Proactive refresh from a clock and clean login/logout | A small plugin I own and test |
 | Compose Multiplatform for iOS too | Depth over duplicated UI | iOS UI isn't native SwiftUI and isn't verified yet |
 | Generic vector icons for `imageRef` keys | No Virgin Active assets or branding in a public-ish repo | Less faithful to the mock-up |
 
