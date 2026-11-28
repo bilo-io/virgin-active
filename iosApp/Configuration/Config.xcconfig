@@ -1,0 +1,11 @@
+TEAM_ID=
+
+PRODUCT_NAME=VirginActive
+PRODUCT_BUNDLE_IDENTIFIER=com.bilo.vactive.VirginActive$(TEAM_ID)
+
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=0.1.0
+
+// Base URL of the mock API. The simulator shares the Mac's network, so localhost works.
+// "//" starts a comment in xcconfig, so the URL is assembled around $() to keep the slashes.
+API_BASE_URL=http:/$()/localhost:8080

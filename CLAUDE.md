@@ -1,0 +1,89 @@
+# CLAUDE.md
+
+Working notes for anyone (human or agent) changing this repo. Read [docs/3-ASSIGNMENT.md](docs/3-ASSIGNMENT.md)
+for what to build and [docs/2-API.md](docs/2-API.md) for how the API really behaves.
+
+## Modules
+
+| Module | Holds |
+|---|---|
+| `shared` | Kotlin Multiplatform (`android`, `iosArm64`, `iosSimulatorArm64`). All logic **and** all Compose UI |
+| `androidApp` | `VActiveApplication` (starts Koin with `BuildConfig.API_BASE_URL`) + `MainActivity` |
+| `iosApp` | Xcode project. `iOSApp.swift` starts Koin, `ContentView.swift` hosts `MainViewController()` |
+
+Versions live only in `gradle/libs.versions.toml`. Don't hard-code a version in a build file.
+
+## Packages in `shared` (root `com.bilo.vactive`)
+
+| Package | Owns |
+|---|---|
+| `app` | `VActiveApp` (root NavHost), `MainScreen` (bottom tabs), `app.navigation` routes |
+| `core.config` | `AppConfig` (base URL) |
+| `core.di` | `initKoin`, `appModules()`; add each feature's Koin module to `appModules` |
+| `core.network` | Ktor client, auth/refresh, retry, error mapping (T1) |
+| `core.ui.theme` | `VActiveTheme`, colours, `VActiveTheme.statusColors` |
+| `core.util` | Small cross-feature helpers |
+| `auth`, `home`, `timetable`, `booking`, `reminder` | One feature each |
+
+Inside a feature use sub-packages `data` (DTOs, API, repository impl), `domain` (models, repository
+interfaces, use cases) and `presentation` (ViewModel, UiState, screens). Platform code goes in
+`androidMain` / `iosMain` behind an `expect`/`actual` or an interface bound in Koin.
+
+Compose resources (strings, drawables) live in `shared/src/commonMain/composeResources`, accessed as
+`com.bilo.vactive.resources.Res`. User-visible text goes through `stringResource`, never literals.
+
+## Architecture rules
+
+- **Layers:** data → domain → presentation. Presentation never sees DTOs; domain has no Ktor or Compose.
+- **UDF ViewModels:** one immutable `data class XUiState` exposed as `StateFlow`; events in as functions;
+  one-off effects as a `Channel`/`SharedFlow`. JetBrains lifecycle `ViewModel`, created with `koinViewModel()`.
+- **Composables are dumb:** a stateful `XRoute` reads the ViewModel and passes state + lambdas to a
+  stateless `XScreen`. No business logic, formatting rules or API calls in composables.
+- **DI via Koin.** Constructor injection; no `KoinComponent` in domain or data classes.
+- **Navigation:** type-safe `@Serializable` routes in `app.navigation`. Screens take callbacks, not a
+  `NavController`.
+- **Time:** inject `kotlin.time.Clock` (bound in `coreModule`); never call `Clock.System` directly. Show venue
+  local time as the API sends it; never convert to the device zone.
+- **Errors:** map the API's `error` field to domain errors; no exceptions escape the data layer.
+
+## Testing rules
+
+Every feature PR adds **unit tests and Roborazzi screenshot tests**, all headless.
+
+| Source set | For | Tools |
+|---|---|---|
+| `shared/src/commonTest` | Parsing, repositories, use cases, ViewModels | `kotlin.test`, coroutines-test, Turbine, Ktor `MockEngine`, koin-test |
+| `shared/src/androidHostTest` | Compose UI behaviour + screenshots on Robolectric | `createComposeRule`, Roborazzi |
+
+- **Fixtures:** fake data mirrors real API responses. Put it in `<Feature>Fixtures` objects under
+  `commonTest/.../testing` (next to `Fixtures` and `FixedClock`) so unit and screenshot tests share it.
+- **Fixed clock:** use `FixedClock` (defaults to `Fixtures.NOW`, Fri 15 May 2026). Never depend on real time.
+- **Screenshots:** render the stateless `XScreen` inside `VActiveTheme` with fixture state, one PNG per
+  screen and state (loading, content, error, empty; both test users where data differs). Class annotations:
+  `@RunWith(RobolectricTestRunner::class)`, `@GraphicsMode(NATIVE)`,
+  `@Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)`. See `AppShellScreenshotTest`.
+- **Baselines** are committed in `shared/src/androidHostTest/screenshots/`. A UI change re-records them and
+  the PR body shows the new images (links to the PNGs on the branch with `?raw=true`).
+- CI fails on any screenshot diff and uploads the comparison images.
+
+## Commands
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21            # JDK 21
+./gradlew ciCheck                                         # everything CI runs
+./gradlew spotlessApply                                   # format
+./gradlew detekt                                          # static analysis (incl. Compose rules)
+./gradlew :shared:testAndroidHostTest                     # shared unit + UI tests
+./gradlew :shared:recordRoborazziAndroidHostTest          # re-record screenshot baselines
+./gradlew :shared:verifyRoborazziAndroidHostTest          # compare against baselines
+./gradlew :androidApp:assembleDebug                       # debug APK
+./gradlew :androidApp:installDebug -Pvactive.apiBaseUrl=http://10.0.2.2:8080
+```
+
+Avoid `./gradlew check` / `build` on a Mac without Xcode: they include iOS link and test tasks.
+
+## Commits and PRs
+
+- Conventional commits (`feat(home): …`, `fix(auth): …`, `test: …`, `build: …`), one logical step each.
+- **No attribution trailers** of any kind (no `Co-Authored-By`, no "Generated with").
+- PRs open as drafts, get a self-review, then are marked ready. Run `./gradlew ciCheck` before pushing.

@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Virgin Active</string>
+    <string name="login_title">Virgin Active</string>
+    <string name="login_subtitle">Sign in to your account</string>
+    <string name="login_placeholder_action">Continue</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_classes">Classes</string>
+    <string name="home_placeholder">Home: the server-driven manifest lands here.</string>
+    <string name="home_open_sample_class">Open a sample class</string>
+    <string name="timetable_title">Classes This Week</string>
+    <string name="timetable_placeholder">The weekly timetable lands here.</string>
+    <string name="class_details_title">Class Details</string>
+    <string name="class_details_placeholder">Club %1$s, class %2$s</string>
+    <string name="navigate_back">Back</string>
+</resources>
