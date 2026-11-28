@@ -18,7 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.bilo.vactive.app.navigation.MainTabRoute
-import com.bilo.vactive.home.HomeScreen
+import com.bilo.vactive.home.presentation.HomeRoute
 import com.bilo.vactive.resources.Res
 import com.bilo.vactive.resources.ic_classes
 import com.bilo.vactive.resources.ic_home
@@ -76,7 +76,19 @@ fun MainScreen(
             startDestination = MainTabRoute.Home,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable<MainTabRoute.Home> { HomeScreen(onOpenClass = onOpenClass) }
+            composable<MainTabRoute.Home> {
+                HomeRoute(
+                    onOpenClass = onOpenClass,
+                    // "View all" lands on the Classes tab, same options as tapping it in the bar.
+                    onOpenTimetable = {
+                        tabNavController.navigate(MainTabRoute.Classes) {
+                            popUpTo(tabNavController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                )
+            }
             composable<MainTabRoute.Classes> { TimetableScreen() }
         }
     }
