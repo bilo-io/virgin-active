@@ -115,3 +115,13 @@ roborazzi {
     // Baselines live next to the tests and are committed.
     outputDir.set(file("src/androidHostTest/screenshots"))
 }
+
+// Live smoke tests (LiveApiSmokeTest) hit a running mock; off unless -Pvactive.liveTests=true.
+val liveTests = providers.gradleProperty("vactive.liveTests").map { it.toBoolean() }.getOrElse(false)
+val liveBaseUrl = providers.gradleProperty("vactive.liveBaseUrl").getOrElse("http://127.0.0.1:8080")
+tasks.withType<Test>().configureEach {
+    if (liveTests) {
+        systemProperty("vactive.liveBaseUrl", liveBaseUrl)
+        outputs.upToDateWhen { false }
+    }
+}
