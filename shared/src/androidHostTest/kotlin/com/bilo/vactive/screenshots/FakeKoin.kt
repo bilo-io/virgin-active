@@ -2,6 +2,7 @@ package com.bilo.vactive.screenshots
 
 import androidx.compose.runtime.Composable
 import com.bilo.vactive.auth.domain.SessionState
+import com.bilo.vactive.home.presentation.homePresentationModule
 import com.bilo.vactive.testing.AuthFixtures
 import com.bilo.vactive.testing.FakeAuthRepository
 import com.bilo.vactive.testing.FakeTimetableRepository
@@ -30,6 +31,7 @@ fun FakeKoin(
                 ),
                 module { single<Clock> { FixedClock() } },
                 timetablePresentationModule,
+                homePresentationModule,
             )
         },
         content = content,
