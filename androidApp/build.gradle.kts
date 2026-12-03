@@ -26,6 +26,13 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        // On-device e2e tests (src/androidTest) drive MainActivity against the running mock API.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    testOptions {
+        // Turns off window, transition and animator animations on the device for the instrumented run.
+        animationsDisabled = true
     }
 
     buildFeatures {
@@ -65,4 +72,11 @@ dependencies {
 
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.junit)
+
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.compose.ui.test.junit4)
 }
