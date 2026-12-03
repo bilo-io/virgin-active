@@ -13,7 +13,7 @@ import org.junit.Test
 
 /** `ReminderActions` in every state, as it sits on the booking confirmation screen. */
 class ReminderActionsScreenshotTest : ScreenshotTest() {
-    private fun capture(state: ReminderUiState) {
+    private fun shoot(state: ReminderUiState) {
         setContent {
             Box(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp)) {
                 ReminderActions(
@@ -32,26 +32,26 @@ class ReminderActionsScreenshotTest : ScreenshotTest() {
     }
 
     @Test
-    fun idle() = capture(ReminderUiStates.idle)
+    fun idle() = shoot(ReminderUiStates.idle)
 
     @Test
-    fun leadTimePickerOpen() = capture(ReminderUiStates.pickerOpen)
+    fun leadTimePickerOpen() = shoot(ReminderUiStates.pickerOpen)
 
     @Test
-    fun leadTimePickerWithPastOption() = capture(ReminderUiStates.pickerWithPastOption)
+    fun leadTimePickerWithPastOption() = shoot(ReminderUiStates.pickerWithPastOption)
 
     @Test
-    fun reminderSet() = capture(ReminderUiStates.reminderSet)
+    fun reminderSet() = shoot(ReminderUiStates.reminderSet)
 
     @Test
-    fun notificationRationale() = capture(ReminderUiStates.rationale)
+    fun notificationRationale() = shoot(ReminderUiStates.rationale)
 
     @Test
-    fun permissionDenied() = capture(ReminderUiStates.permissionDenied)
+    fun permissionDenied() = shoot(ReminderUiStates.permissionDenied)
 
     @Test
-    fun calendarOpened() = capture(ReminderUiStates.calendarOpened)
+    fun calendarOpened() = shoot(ReminderUiStates.calendarOpened)
 
     @Test
-    fun error() = capture(ReminderUiStates.error)
+    fun error() = shoot(ReminderUiStates.error)
 }

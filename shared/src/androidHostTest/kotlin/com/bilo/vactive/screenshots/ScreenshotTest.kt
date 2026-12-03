@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onRoot
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.testing.KoinIsolationRule
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
-import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.rules.RuleChain
@@ -28,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // One fixed device (412x915 dp, 420 dpi) so baselines only change when the UI does. The SDK is pinned in
-// robolectric.properties (see SCREENSHOT_SDK).
+// robolectric.properties.
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
 abstract class ScreenshotTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -45,16 +44,16 @@ abstract class ScreenshotTest {
             }
         }
 
-    /** Captures the whole window once the UI is idle. */
-    fun capture(options: RoborazziOptions = RoborazziOptions()) {
-        // On API 37+ Robolectric reads the window through HWUI's asynchronous render thread: blank frames under load.
-        check(Build.VERSION.SDK_INT == SCREENSHOT_SDK) {
-            "Screenshot tests must run on API $SCREENSHOT_SDK (robolectric.properties), not ${Build.VERSION.SDK_INT}"
+    /** Captures the whole window once the UI is idle. Exact match only: no thresholds (see CLAUDE.md). */
+    fun capture() {
+        check(Build.VERSION.SDK_INT < FIRST_ASYNC_CAPTURE_SDK) {
+            "Screenshot tests need API < $FIRST_ASYNC_CAPTURE_SDK (pin it in robolectric.properties), " +
+                "not ${Build.VERSION.SDK_INT}"
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(roborazziOptions = options)
+        composeRule.onRoot().captureRoboImage()
     }
 }
 
-/** The Robolectric SDK screenshots run on: the newest one whose PixelCopy draws the window synchronously. */
-private const val SCREENSHOT_SDK = 36
+/** From this API Robolectric copies the window from HWUI's asynchronous render thread: blank frames under load. */
+private const val FIRST_ASYNC_CAPTURE_SDK = 37
