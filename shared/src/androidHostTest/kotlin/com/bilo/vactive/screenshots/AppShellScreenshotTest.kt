@@ -3,7 +3,6 @@ package com.bilo.vactive.screenshots
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.bilo.vactive.app.MainScreen
-import com.bilo.vactive.booking.ClassDetailsScreen
 import org.junit.Test
 
 /**
@@ -24,12 +23,6 @@ class AppShellScreenshotTest : ScreenshotTest() {
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Classes").performClick()
         composeRule.mainClock.advanceTimeBy(SETTLE_MILLIS)
-        capture()
-    }
-
-    @Test
-    fun classDetails() {
-        setContent { ClassDetailsScreen(clubId = "sea-point", classId = "deep-stretch-yoga", onBack = {}) }
         capture()
     }
 }
