@@ -21,15 +21,13 @@ import com.bilo.vactive.testing.ClassDetailsFixtures
 import com.bilo.vactive.testing.FakeBookingRepository
 import com.bilo.vactive.testing.FakeReminderRepository
 import com.bilo.vactive.testing.FakeTimetableRepository
+import com.bilo.vactive.testing.KoinIsolationRule
 import com.bilo.vactive.timetable.domain.ClassSession
 import com.bilo.vactive.timetable.domain.UserBookingStatus
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.stopKoin
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -41,20 +39,16 @@ import kotlin.test.assertTrue
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
 class ClassDetailsUiTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val koin = KoinIsolationRule()
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
     private val timetable = FakeTimetableRepository()
     private val booking = FakeBookingRepository()
     private val reminders = FakeReminderRepository()
     private lateinit var nav: NavHostController
-
-    // `KoinApplication` keeps the first test's context alive in the process; drop it so these fakes are used.
-    @Before
-    fun resetKoin() = stopKoin()
-
-    @After
-    fun stopTestKoin() = stopKoin()
 
     /** A two-screen nav graph: a stand-in for the timetable, with the class details pushed on top. */
     private fun launch(session: ClassSession) {

@@ -5,71 +5,53 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
-import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.reminder.presentation.ReminderActions
 import com.bilo.vactive.reminder.presentation.ReminderUiState
 import com.bilo.vactive.testing.ReminderUiStates
-import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
-import com.github.takahirom.roborazzi.captureRoboImage
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 /** `ReminderActions` in every state, as it sits on the booking confirmation screen. */
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
-class ReminderActionsScreenshotTest {
-    @get:Rule
-    val composeRule = createComposeRule()
-
-    private fun capture(state: ReminderUiState) {
-        composeRule.setContent {
-            VActiveTheme {
-                Box(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp)) {
-                    ReminderActions(
-                        state = state,
-                        onSetReminder = {},
-                        onLeadTimeSelected = {},
-                        onConfirmReminder = {},
-                        onRemoveReminder = {},
-                        onAddToCalendar = {},
-                        onAllowNotifications = {},
-                        onOpenSettings = {},
-                    )
-                }
+class ReminderActionsScreenshotTest : ScreenshotTest() {
+    private fun shoot(state: ReminderUiState) {
+        setContent {
+            Box(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+                ReminderActions(
+                    state = state,
+                    onSetReminder = {},
+                    onLeadTimeSelected = {},
+                    onConfirmReminder = {},
+                    onRemoveReminder = {},
+                    onAddToCalendar = {},
+                    onAllowNotifications = {},
+                    onOpenSettings = {},
+                )
             }
         }
-        composeRule.onRoot().captureRoboImage()
+        capture()
     }
 
     @Test
-    fun idle() = capture(ReminderUiStates.idle)
+    fun idle() = shoot(ReminderUiStates.idle)
 
     @Test
-    fun leadTimePickerOpen() = capture(ReminderUiStates.pickerOpen)
+    fun leadTimePickerOpen() = shoot(ReminderUiStates.pickerOpen)
 
     @Test
-    fun leadTimePickerWithPastOption() = capture(ReminderUiStates.pickerWithPastOption)
+    fun leadTimePickerWithPastOption() = shoot(ReminderUiStates.pickerWithPastOption)
 
     @Test
-    fun reminderSet() = capture(ReminderUiStates.reminderSet)
+    fun reminderSet() = shoot(ReminderUiStates.reminderSet)
 
     @Test
-    fun notificationRationale() = capture(ReminderUiStates.rationale)
+    fun notificationRationale() = shoot(ReminderUiStates.rationale)
 
     @Test
-    fun permissionDenied() = capture(ReminderUiStates.permissionDenied)
+    fun permissionDenied() = shoot(ReminderUiStates.permissionDenied)
 
     @Test
-    fun calendarOpened() = capture(ReminderUiStates.calendarOpened)
+    fun calendarOpened() = shoot(ReminderUiStates.calendarOpened)
 
     @Test
-    fun error() = capture(ReminderUiStates.error)
+    fun error() = shoot(ReminderUiStates.error)
 }
