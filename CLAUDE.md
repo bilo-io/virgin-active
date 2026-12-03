@@ -53,7 +53,7 @@ Every feature PR adds **unit tests and Roborazzi screenshot tests**, all headles
 | Source set | For | Tools |
 |---|---|---|
 | `shared/src/commonTest` | Parsing, repositories, use cases, ViewModels | `kotlin.test`, coroutines-test, Turbine, Ktor `MockEngine`, koin-test |
-| `shared/src/androidHostTest` | Compose UI behaviour + screenshots on Robolectric | `createComposeRule`, Roborazzi |
+| `shared/src/androidHostTest` | Compose UI behaviour + screenshots on Robolectric | `createComposeRule` + `KoinIsolationRule` (behaviour), `ScreenshotTest` base + Roborazzi (screenshots) |
 
 - **Fixtures:** fake data mirrors real API responses. Put it in `<Feature>Fixtures` objects under
   `commonTest/.../testing` (next to `Fixtures` and `FixedClock`) so unit and screenshot tests share it.

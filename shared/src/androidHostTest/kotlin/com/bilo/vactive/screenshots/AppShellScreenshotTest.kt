@@ -12,7 +12,7 @@ import org.junit.Test
 class AppShellScreenshotTest : ScreenshotTest() {
     @Test
     fun mainHomeTab() {
-        setContent { MainScreen(onOpenClass = { _, _ -> }) }
+        setContent { FakeKoin { MainScreen(onOpenClass = { _, _ -> }) } }
         capture()
     }
 

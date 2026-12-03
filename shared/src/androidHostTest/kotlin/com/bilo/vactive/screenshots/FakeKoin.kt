@@ -3,6 +3,7 @@ package com.bilo.vactive.screenshots
 import androidx.compose.runtime.Composable
 import com.bilo.vactive.auth.domain.SessionState
 import com.bilo.vactive.booking.presentation.bookingPresentationModule
+import com.bilo.vactive.home.presentation.homePresentationModule
 import com.bilo.vactive.reminder.domain.NotificationPermissions
 import com.bilo.vactive.reminder.domain.ReminderRepository
 import com.bilo.vactive.reminder.domain.ReminderRequest
@@ -48,6 +49,7 @@ fun FakeKoin(
                 },
                 timetablePresentationModule,
                 bookingPresentationModule,
+                homePresentationModule,
             )
         },
         content = content,
