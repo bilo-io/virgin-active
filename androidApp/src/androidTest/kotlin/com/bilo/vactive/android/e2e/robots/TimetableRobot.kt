@@ -49,8 +49,12 @@ data class TimetableRow(
 
     fun startsWithin(window: Duration): Boolean = Duration.between(ZonedDateTime.now(), startsAt) < window
 
+    /** Starts far enough ahead that it can't start while a journey books and cancels it. */
+    val isComfortablyAhead: Boolean get() = !startsWithin(MIN_NOTICE)
+
     companion object {
         private val SPOTS = Regex("""(\d+) spots?""")
+        private val MIN_NOTICE: Duration = Duration.ofMinutes(10)
         const val FULL_JOIN_WAITLIST = "Full · Join waitlist"
         const val PAST_DESCRIPTION = "Class has already started"
     }

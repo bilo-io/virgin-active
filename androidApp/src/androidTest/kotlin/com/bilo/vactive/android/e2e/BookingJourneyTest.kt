@@ -31,11 +31,12 @@ class BookingJourneyTest {
     @Test
     fun bookSeeTheConfirmationThenCancel() {
         e2e.launchSignedIn(user).openClassesTab()
-        // Prefer a class outside the warning window, so the plain cancel dialog is the one exercised here.
+        // Two spots or more: booking the last one turns "0 of N spots left" into "Full". Prefer a class outside
+        // the warning window, so the plain cancel dialog is the one exercised here.
         val row =
-            timetable.findRow { it.isBookable && !it.startsWithin(WARNING_WINDOW + MARGIN) }
-                ?: timetable.findRow { it.isBookable }
-        assumeTrue("no class with free spots left this week", row != null)
+            timetable.findRow { it.isBookable && (it.spotsLeft ?: 0) >= 2 && !it.startsWithin(WARNING_WINDOW + MARGIN) }
+                ?: timetable.findRow { it.isBookable && (it.spotsLeft ?: 0) >= 2 }
+        assumeTrue("no upcoming class with two or more free spots this week", row != null)
         row!!
 
         timetable.open(row)
@@ -84,7 +85,7 @@ class BookingJourneyTest {
     @Test
     fun joinAndLeaveTheWaitlistOfAFullClass() {
         e2e.launchSignedIn(user).openClassesTab()
-        val row = timetable.findRow { it.enabled && it.isFull }
+        val row = timetable.findRow { it.enabled && it.isFull && it.isComfortablyAhead }
         assumeTrue("no full upcoming class this week", row != null)
         row!!
 
@@ -110,7 +111,7 @@ class BookingJourneyTest {
         e2e.compose.await("$classId to show $state") { timetable.row(classId)?.let(predicate) == true }
     }
 
-    private val TimetableRow.isBookable: Boolean get() = enabled && (spotsLeft ?: 0) > 0
+    private val TimetableRow.isBookable: Boolean get() = enabled && (spotsLeft ?: 0) > 0 && isComfortablyAhead
 
     private companion object {
         val WARNING_WINDOW: Duration = Duration.ofHours(12)
