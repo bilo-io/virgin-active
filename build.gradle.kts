@@ -75,3 +75,12 @@ tasks.register("ciCheck") {
         ":androidApp:assembleDebug",
     )
 }
+
+// The top of the test pyramid: instrumented journeys that drive the real app (MainActivity, real Koin graph,
+// Ktor client and Keystore-backed token store) against the running mock API. Needs a booted emulator or device
+// and the mock on the host's :8080, so it is not part of ciCheck. See docs/E2E.md.
+tasks.register("e2eCheck") {
+    group = "verification"
+    description = "Runs the on-device end-to-end journeys against the running mock API."
+    dependsOn(":androidApp:connectedDebugAndroidTest")
+}
