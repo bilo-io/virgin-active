@@ -79,4 +79,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.compose.ui.test.junit4)
+    // Compose UI test pulls espresso 3.5, which can't inject input on the newest SDKs (as in :shared).
+    androidTestImplementation(libs.androidx.test.espresso.core)
 }
