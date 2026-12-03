@@ -10,6 +10,7 @@ import com.bilo.vactive.app.MainScreen
 import com.bilo.vactive.app.navigation.MainTabRoute
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.screenshots.FakeKoin
+import com.bilo.vactive.testing.KoinIsolationRule
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import org.junit.Rule
 import org.junit.Test
@@ -24,7 +25,10 @@ import kotlin.test.assertEquals
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
 class HomeViewAllNavigationTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val koin = KoinIsolationRule()
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
     @Test

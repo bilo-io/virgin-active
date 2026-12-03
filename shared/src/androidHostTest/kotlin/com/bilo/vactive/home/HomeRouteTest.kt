@@ -14,6 +14,7 @@ import com.bilo.vactive.home.presentation.HomeRoute
 import com.bilo.vactive.home.presentation.HomeViewModel
 import com.bilo.vactive.testing.FakeHomeRepository
 import com.bilo.vactive.testing.FixedClock
+import com.bilo.vactive.testing.KoinIsolationRule
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +29,10 @@ import kotlin.test.assertEquals
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
 class HomeRouteTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val koin = KoinIsolationRule()
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
     private val repository = FakeHomeRepository()
