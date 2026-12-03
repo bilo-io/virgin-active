@@ -13,8 +13,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Exposes every Compose testTag as an Android resource id, so UI Automator, Maestro and
-        // accessibility tooling can find the same nodes the Compose tests use. No visual effect.
+        // Exposes the Compose testTags in the main window as Android resource ids, so UI Automator, Maestro and
+        // accessibility tooling find the same nodes the Compose tests use. Dialogs and menus are separate
+        // windows and keep their tags Compose-only. No visual effect.
         setContent { VActiveApp(modifier = Modifier.semantics { testTagsAsResourceId = true }) }
     }
 }

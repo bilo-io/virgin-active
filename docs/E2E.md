@@ -47,7 +47,7 @@ extra tooling. Each one is a short "robot" script, so they read like the user jo
 
 | Class | Feature | Journeys |
 |---|---|---|
-| `LoginJourneyTest` | F1 | Wrong password shows "Incorrect email or password." and stays on Login · valid login lands on Home · after a relaunch the stored session skips Login · sign out returns to Login, clears the stored session and stays signed out after a relaunch |
+| `LoginJourneyTest` | F1 | Wrong password shows "Incorrect email or password." and stays on Login · valid login lands on Home · after a restart the stored session skips Login · sign out returns to Login, clears the stored session and stays signed out after a restart |
 | `HomeJourneyTest` | F2 | For each test user: the greeting with their name, their club card and the class carousel · "View all" opens the club's timetable |
 | `TimetableJourneyTest` | F5 | The Classes tab lists the home club's current week · a day chip narrows the list to that day and "All" brings the week back · past classes are disabled and don't open |
 | `BookingJourneyTest` | F3 | Book a class with free spots → confirmation with a booking id, spots go down by one → the timetable row shows Booked → cancel → back to "Book Class" with the spots restored · inside 12 hours: the warning banner and the forfeit dialog · a full class: join the waitlist (position shown) → leave it |
@@ -71,10 +71,16 @@ The mock keeps all state in memory and every run shares it, so each test leaves 
 
 ## Notes
 
-- `MainActivity` sets `testTagsAsResourceId`, so every Compose `testTag` is also an Android resource id for
-  UI Automator, Maestro or accessibility tools. It has no visual effect.
-- "Relaunch" closes the activity and starts a new one in the same process: an instrumented test can't kill its
-  own process. The test also reads the stored session back through the Keystore to prove it was persisted.
+- `MainActivity` sets `testTagsAsResourceId`, so the Compose `testTag`s in the main window are also Android
+  resource ids for UI Automator, Maestro or accessibility tools. Dialogs and menus (the cancel dialog, the
+  overflow menu) are separate windows, so their tags stay Compose-only. It has no visual effect.
+- An instrumented test can't kill its own process, so `E2eRule.restartApp()` does the next best thing: it
+  destroys the activity, throws away the whole Koin graph and builds a new one the way `VActiveApplication`
+  does. Nothing in memory survives, so "the session is restored" really means it was decrypted from the
+  Keystore-backed store.
+- Unlike the unit and screenshot tests, the journeys use **real time**: the mock serves the current week, so
+  they pick classes at run time and skip (never pass) when the week has nothing that fits. They avoid classes
+  starting within 10 minutes, so a class can't start mid-journey.
 - `android.injected.androidTest.leaveApksInstalledAfterRun=true` (in `gradle.properties`) keeps the app installed
   after the run, so a shared emulator still has it.
 - The calendar path of F4 opens another app, so it is left to the unit tests.

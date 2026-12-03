@@ -59,6 +59,8 @@ Every feature PR adds **unit tests and Roborazzi screenshot tests**, all headles
 - **Fixtures:** fake data mirrors real API responses. Put it in `<Feature>Fixtures` objects under
   `commonTest/.../testing` (next to `Fixtures` and `FixedClock`) so unit and screenshot tests share it.
 - **Fixed clock:** use `FixedClock` (defaults to `Fixtures.NOW`, Fri 15 May 2026). Never depend on real time.
+  The one exception is `androidApp/src/androidTest`: those journeys run against the live mock, whose week is
+  relative to now, so they read real time and pick their classes at run time.
 - **Screenshots:** extend `ScreenshotTest` (it carries the runner, `NATIVE` graphics and the Pixel 7 device; add no
   class annotations). In each test, `setContent { XScreen(state) }` with fixture state, then `capture()`: one PNG per
   screen and state (loading, content, error, empty; both test users where data differs). The base renders inside
