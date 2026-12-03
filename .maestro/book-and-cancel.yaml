@@ -1,0 +1,67 @@
+# F3 + F4 + F5 · Classes → first bookable class → Book → Set reminder → Cancel.
+# Needs a class later today (or pick another day chip) with spots left; see README.md.
+appId: com.bilo.vactive
+tags: [booking]
+---
+- runFlow: subflows/sign-in.yaml
+- tapOn: "Classes"
+- extendedWaitUntil:
+    visible: "Classes This Week"
+    timeout: 30000
+- takeScreenshot: book-01-timetable
+# Bookable rows show "N spots". Past rows keep their "N spots" label but are disabled, so match enabled rows only.
+- tapOn:
+    text: ".*\\d+ spots?.*"
+    enabled: true
+- extendedWaitUntil:
+    visible: "Class Details"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Book Class"
+    timeout: 30000
+- takeScreenshot: book-02-details
+- tapOn: "Book Class"
+- extendedWaitUntil:
+    visible: "Booking Confirmed!"
+    timeout: 30000
+- assertVisible: "You are booked for this class"
+- takeScreenshot: book-03-confirmed
+# F4: reminder (device-local). Default lead time is 1 hour; 15 minutes is the safest for a class later today.
+- tapOn: "Set Reminder"
+- extendedWaitUntil:
+    visible: "Remind me"
+    timeout: 5000
+- tapOn: "15 minutes before"
+- tapOn: "Confirm reminder"
+# Android 13+ may still show the system prompt if the launch permission didn't apply.
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Reminder set.*"
+    timeout: 10000
+- takeScreenshot: book-04-reminder-set
+# Cancel. Inside 12 h the dialog is the forfeit warning, otherwise the plain one; both share the buttons.
+- scrollUntilVisible:
+    element: "Cancel Booking"
+    direction: DOWN
+- tapOn: "Cancel Booking"
+- extendedWaitUntil:
+    visible: "Keep booking"
+    timeout: 5000
+- takeScreenshot: book-05-cancel-dialog
+- tapOn:
+    text: "Cancel booking"
+    rightOf: "Keep booking"
+- extendedWaitUntil:
+    visible: "Book Class"
+    timeout: 30000
+- takeScreenshot: book-06-cancelled
+# Back to the timetable: the row reloads on resume.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Classes This Week"
+    timeout: 30000
+- takeScreenshot: book-07-timetable-after

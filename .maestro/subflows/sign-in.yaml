@@ -1,0 +1,24 @@
+# Signs in from a fresh install. Reused by the other flows.
+# Env: USERNAME, PASSWORD (defaults in the env block below).
+appId: com.bilo.vactive
+env:
+  USERNAME: competitive.swimmer@virginactive.mock
+  PASSWORD: password123
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- extendedWaitUntil:
+    visible: "Sign in to your account"
+    timeout: 15000
+- tapOn: "Email"
+- inputText: ${USERNAME}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Sign In"
+# Chaos adds up to 3.5 s per call plus retries, so wait generously for the Home tab.
+- extendedWaitUntil:
+    visible: "Classes"
+    timeout: 30000

@@ -1,0 +1,41 @@
+# F3.3 · Join and leave a waitlist. BEST EFFORT: the seed data rarely has a full class that
+# hasn't started yet, so the flow skips (passes) when no "Full · Join waitlist" row is visible.
+appId: com.bilo.vactive
+tags: [booking, best-effort]
+---
+- runFlow: subflows/sign-in.yaml
+- tapOn: "Classes"
+- extendedWaitUntil:
+    visible: "Classes This Week"
+    timeout: 30000
+# Look across the whole week.
+- tapOn: "All days"
+- takeScreenshot: waitlist-01-week
+- runFlow:
+    when:
+      visible: ".*Full · Join waitlist.*"
+    commands:
+      - tapOn: ".*Full · Join waitlist.*"
+      - extendedWaitUntil:
+          visible: "Join Waitlist"
+          timeout: 30000
+      - takeScreenshot: waitlist-02-details
+      - tapOn: "Join Waitlist"
+      - extendedWaitUntil:
+          visible: "You are on the waitlist"
+          timeout: 30000
+      - takeScreenshot: waitlist-03-joined
+      - scrollUntilVisible:
+          element: "Leave Waitlist"
+          direction: DOWN
+      - tapOn: "Leave Waitlist"
+      - extendedWaitUntil:
+          visible: "Stay on waitlist"
+          timeout: 5000
+      - tapOn:
+          text: "Leave waitlist"
+          rightOf: "Stay on waitlist"
+      - extendedWaitUntil:
+          visible: "Join Waitlist"
+          timeout: 30000
+      - takeScreenshot: waitlist-04-left

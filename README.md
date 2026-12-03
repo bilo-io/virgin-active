@@ -4,8 +4,16 @@ A take-home client for the Virgin Active mock API: login, a server-driven home s
 reminders and the weekly timetable. Android and iOS share networking, data, business logic **and UI**
 (Compose Multiplatform).
 
+| Sign in | Book → reminder → cancel | Under 30 % injected server errors |
+|:---:|:---:|:---:|
+| <img src="docs/images/flow-login.gif" width="200" alt="Signing in"> | <img src="docs/images/flow-book.gif" width="200" alt="Booking, setting a reminder, cancelling"> | <img src="docs/images/flow-chaos.gif" width="200" alt="Book and cancel with chaos on"> |
+
+More flows and screenshots: [write-up §0](docs/WRITEUP.md#0-see-it-running).
+
 | Doc | What it holds |
 |---|---|
+| [docs/WRITEUP.md](docs/WRITEUP.md) | **The submission write-up**: how to run, approach, API observations, testing, next steps |
+| [docs/APPROACH.md](docs/APPROACH.md) | How I worked through the assessment, step by step |
 | [docs/3-ASSIGNMENT.md](docs/3-ASSIGNMENT.md) | The spec: features F1–F5, cross-cutting requirements, stack and test plan |
 | [docs/2-API.md](docs/2-API.md) | How the mock API really behaves (quirks, errors, tokens) |
 | [docs/1-SECURITY-SCAN.md](docs/1-SECURITY-SCAN.md) | Scan of the supplied package before running it |
@@ -54,7 +62,7 @@ Cleartext HTTP is allowed only for `10.0.2.2`, `localhost` and `127.0.0.1` on An
 
 ## Test and lint
 
-Everything runs headless (no emulator or simulator).
+Everything except the Maestro flows runs headless (no emulator or simulator).
 
 | Command | What it does |
 |---|---|
@@ -65,6 +73,7 @@ Everything runs headless (no emulator or simulator).
 | `./gradlew :shared:compareRoborazziAndroidHostTest` | Write comparison images without failing |
 | `./gradlew spotlessApply` | Format Kotlin and Gradle files (ktlint) |
 | `./gradlew detekt` | Static analysis, including Compose rules |
+| `maestro test .maestro/` | End-to-end flows on an emulator against the live mock ([`.maestro/README.md`](.maestro/README.md)) |
 
 `./gradlew check` also exists but includes iOS test tasks, which need Xcode; prefer `ciCheck`.
 
