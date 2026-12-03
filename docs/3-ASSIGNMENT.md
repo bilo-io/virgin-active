@@ -100,7 +100,7 @@ Each feature has acceptance criteria (AC) and the API behaviour that affects it 
 
 | Area | Requirement | Why |
 |---|---|---|
-| **Resilience** | Retry 500 and 429 with exponential backoff and jitter; honour `Retry-After`; cap the attempts | Chaos: ~15% 500s, rate limit of 60 requests per second |
+| **Resilience** | Retry 500 and 429 with exponential backoff and jitter; honour `Retry-After`; cap the attempts | Chaos: ~15% 500s, rate limit (60-request burst, refilling at ~1 per second) |
 | **Timeouts** | Request timeout ≥ 10 s; visible loading states | Chaos adds 0.5–3.5 s per protected call |
 | **Idempotency** | POSTs treat 409 `AlreadyBooked`/`AlreadyWaitlisted` after a retry as success | Retries after a lost response |
 | **Errors** | One `ApiError` model; map `error` (not `message`) to domain errors; tolerate empty bodies (404/415) | Consistent handling; unknown routes return an empty 404 |

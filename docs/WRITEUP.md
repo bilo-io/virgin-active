@@ -204,7 +204,7 @@ flowchart LR
 ### Resilience design
 
 The mock adds deliberate friction (2-API.md §6): 15 % random `500`s, 0.5–3.5 s latency on every protected call,
-a 60-requests-per-second rate limit, 300-second access tokens with rotating refresh tokens, and one session per
+a rate limit (a 60-request burst that refills at only ~1 request per second), 300-second access tokens with rotating refresh tokens, and one session per
 user. This is where most of the depth went.
 
 | Concern | What the client does | Where |
@@ -271,7 +271,7 @@ What I'd raise on day one. Full detail and evidence in [2-API.md](2-API.md) (§5
 | 7 | **Classes within a day are not sorted** by start time (17:00 can come before 12:00) | Sorted client-side in the mapper |
 | 8 | The timetable only serves the **current week**; `?date=` only moves `selectedDate` | No week navigation; day chips come from `days[].date` |
 | 9 | **Chaos is on by default** (15 % `500`s, 100 % of protected calls delayed 0.5–3.5 s) and the spec lists `500` without saying so | Retries with backoff + jitter, 15 s timeouts, visible loading and retry states |
-| 10 | **Rate limit**: 60-token bucket shared across all routes; `429` with `Retry-After: 1` | Retried, never sooner than `Retry-After`; the login screen shows the wait |
+| 10 | **Rate limit**: a 60-token bucket shared across all routes that refills at **~1 token per second**, not 60/s. `429` says `Retry-After: 1`, but after 1 s only about one request gets through | Retried with exponential backoff and jitter, never sooner than `Retry-After`; the login screen shows the wait. Back-to-back on-device test runs hit it at 2–3 requests/s and every `429` was absorbed. The docs should state the refill rate, or `Retry-After` should reflect it |
 | 11 | **`X-Request-ID` is emitted twice** on every response | The client generates and sends its own id, and logs that id with errors; a support ticket can quote it without anyone reading response headers |
 | 12 | **CORS reflects any `Origin` with credentials allowed**, and the server binds `0.0.0.0` by default | Not a mobile-client issue, but worth fixing before anything like this leaves a dev box; I run it with `-host=127.0.0.1` |
 | 13 | Unknown routes return `404` with an **empty body**; missing `Content-Type` returns an empty `415` | Error mapping falls back to the status when there's no `ApiError` body |
@@ -292,7 +292,7 @@ screenshot, and real journeys run on a device against the live API.
 ### The pyramid
 
 ```
-                    ▲  slow, real device, real API          E2E_PYRAMID_LINE
+                    ▲  slow, real device, real API          14 on-device journeys (e2eCheck)
                    ╱ ╲
                   ╱   ╲   Chaos QA (manual, recorded)       30 % 500s + latency, offline → retry
                  ╱─────╲
@@ -313,7 +313,7 @@ screenshot, and real journeys run on a device against the live API.
 | Compose UI behaviour (`androidHostTest`) | `createComposeRule` + `KoinIsolationRule` on Robolectric | 24 | Buttons enabling and disabling; IME submit; navigation callbacks (including Home "View all" → Classes for that club); session routing (expired → login, sign out); the booking flow on a two-screen nav graph; cancel dialogs |
 | Screenshots (`androidHostTest`) | Roborazzi on Robolectric, `ScreenshotTest` base | 57 baselines | Every screen in its loading, content, empty and error states, for both test users where the data differs, plus dialogs and banners |
 | Live smoke (opt-in) | real HTTP against the mock | 1 | Login, `/me`, manifest, timetable sorting and refresh |
-| On-device end to end | androidx.test + Compose UI test, `./gradlew e2eCheck` | E2E_COUNT | E2E_SCOPE |
+| On-device end to end | androidx.test + Compose UI test on an emulator, `./gradlew e2eCheck` | 14 | The real `MainActivity`, Koin graph, Ktor client and Keystore token store against the live mock. F1: wrong password, login, session restored after restart, sign out. F2: both users' homes, View all. F5: week, day filter, past classes disabled. F3: book → confirm → "Booked" on the timetable → cancel; the 12-hour warning (skipped when no class starts within 12 h); waitlist join → leave. F4: reminder set, then removed by cancelling. Every booking is cancelled in cleanup, and a failing test saves a device screenshot ([E2E.md](E2E.md)) |
 | Chaos QA | the mock's own fault injection, recorded | 2 runs | A full journey at 30 % `500`s and 0.5–3.5 s latency; API down → error → Try again (see §0) |
 | Android app | JUnit | 1 | `BuildConfig` base URL |
 
@@ -352,9 +352,14 @@ blank frame. Here is how it was solved:
 
   The build cache had been hiding all of this: it replays a green test task, so a plain rerun proves nothing.
 
-**What isn't automated:** the Android Keystore and iOS Keychain stores (no Keystore on Robolectric, no simulator
-here; every test uses an in-memory store behind the same interface), and the real notification/calendar
-integrations, which I checked by hand on the emulator.
+**What isn't automated:**
+
+- **The iOS Keychain store.** There's no simulator on this machine. The Android Keystore store *is* exercised by
+  the on-device journeys; host tests use an in-memory store behind the same interface.
+- **Notification delivery and the calendar app.** The e2e tests check the reminder state and the scheduled work,
+  and I checked the notification itself and the calendar insert by hand on the emulator.
+- **A true cold start.** An instrumented test can't kill its own process, so "restart" rebuilds the Koin graph
+  and the activity instead.
 
 ---
 

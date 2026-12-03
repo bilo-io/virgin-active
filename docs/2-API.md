@@ -57,7 +57,16 @@ Every handled error returns the same body:
 
 ### Rate limiting
 
-A token bucket of **60 requests, refilled every second**, shared across all routes. Over the limit you get `429 RateLimited` with `Retry-After: 1`. In testing, a burst of 90 parallel requests gave 61 × 2xx/4xx and 29 × `429`.
+A token bucket of **60 requests that refills at about 1 request per second** (≈ 60 per minute, not 60 per second), shared across all routes. Over the limit you get `429 RateLimited` with `Retry-After: 1`, although a second later only about one more request is allowed. Measured on 3 Dec (`GET /me`, parallel bursts):
+
+| Burst | Wait before it | 2xx | `429` |
+|---|---|---|---|
+| 80 | none (full bucket) | 59 | 21 |
+| 30 | 1 s | 1 | 29 |
+| 30 | 5 s | 5 | 25 |
+| 70 | 30 s | 30 | 40 |
+
+(An earlier probe of 90 parallel requests gave 61 × 2xx/4xx and 29 × `429`, which matches the 60 burst. I first misread that as "60 per second"; the on-device test runs exposed it, hitting `429`s at only 2–3 requests per second after back-to-back runs.)
 
 ## 3. Auth
 
