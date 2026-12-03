@@ -50,7 +50,7 @@ object MockApiCleanup {
         repeat(ATTEMPTS) { attempt ->
             last = send(method, path, body, token)
             val retryable = last.first == 429 || last.first >= 500
-            if (!retryable) return last
+            if (!retryable || attempt == ATTEMPTS - 1) return last
             // The rate limiter refills every second (`Retry-After: 1`): back off past it before the next try.
             // A plain sleep is fine here: this runs after the test, with no UI to wait on.
             Thread.sleep(BACKOFF_MS * (attempt + 1))

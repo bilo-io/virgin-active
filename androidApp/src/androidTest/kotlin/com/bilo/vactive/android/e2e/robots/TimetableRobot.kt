@@ -67,10 +67,18 @@ class TimetableRobot(
 ) {
     private val rule get() = e2e.compose
 
-    /** Monday to Sunday of the club's current week, which is all the API serves. */
+    /**
+     * Monday to Sunday of the week the mock is serving, read from the day chips on screen. The mock decides what
+     * "this week" is, so near Monday midnight the device clock can disagree; the clock is only the fallback.
+     */
     val week: List<LocalDate>
         get() {
-            val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val shown =
+                rule.nodes(hasTestTagPrefix(CHIP_PREFIX)).mapNotNull { node ->
+                    node.testTag?.removePrefix(CHIP_PREFIX)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                }
+            val anyDay = shown.minOrNull() ?: today
+            val monday = anyDay.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             return (0L..6L).map(monday::plusDays)
         }
 
@@ -161,6 +169,12 @@ class TimetableRobot(
         const val ROW_PREFIX = "class_"
         const val CHIP_PREFIX = "chip_"
         const val HOURS_ON_CLOCK = 12
+
+        fun hasTestTagPrefix(prefix: String) =
+            SemanticsMatcher("testTag starts with $prefix") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+            }
+
         val isRow =
             SemanticsMatcher("timetable row") {
                 val tag = it.config.getOrNull(SemanticsProperties.TestTag)

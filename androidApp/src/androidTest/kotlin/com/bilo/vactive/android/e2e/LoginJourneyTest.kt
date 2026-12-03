@@ -7,6 +7,7 @@ import com.bilo.vactive.android.e2e.robots.launchSignedIn
 import com.bilo.vactive.auth.data.SessionStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -56,6 +57,8 @@ class LoginJourneyTest {
     @Test
     fun signOutReturnsToLoginAndClearsTheSession() {
         e2e.launchSignedIn(TestUser.Swimmer)
+        // SessionStore.read() returns null on a storage error too, so first prove it can read the live session.
+        assertNotNull(runBlocking { e2e.koin<SessionStore>().read() })
 
         home.signOut()
 

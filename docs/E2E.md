@@ -84,3 +84,7 @@ The mock keeps all state in memory and every run shares it, so each test leaves 
 - `android.injected.androidTest.leaveApksInstalledAfterRun=true` (in `gradle.properties`) keeps the app installed
   after the run, so a shared emulator still has it.
 - The calendar path of F4 opens another app, so it is left to the unit tests.
+- **Known limitation: rows below the fold.** The timetable is a lazy list, so the robots see only the rows that
+  are composed for each day. A journey that looks for a class matching a condition (a full one, one with spots)
+  can therefore skip even though a matching class exists further down. A skip is never a false pass. The fix is
+  to scroll each day while collecting rows.

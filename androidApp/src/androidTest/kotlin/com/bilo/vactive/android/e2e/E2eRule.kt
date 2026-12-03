@@ -63,6 +63,13 @@ class E2eRule(
         description: Description,
     ) = object : Statement() {
         override fun evaluate() {
+            // A restart that failed in an earlier test would leave Koin stopped: rebuild it so this test fails (or
+            // passes) on its own merits, not with "KoinApplication has not been started".
+            if (GlobalContext.getOrNull() ==
+                null
+            ) {
+                startDependencyGraph(InstrumentationRegistry.getInstrumentation().targetContext)
+            }
             signOut()
             try {
                 base.evaluate()
