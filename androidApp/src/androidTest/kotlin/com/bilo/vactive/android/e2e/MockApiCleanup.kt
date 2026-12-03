@@ -16,6 +16,7 @@ object MockApiCleanup {
     private const val TAG = "E2eCleanup"
     private const val ATTEMPTS = 3
     private const val TIMEOUT_MS = 10_000
+    private const val BACKOFF_MS = 1_100L
 
     /** Cancels the booking or waitlist place; a missing booking (`404`) counts as done. Never throws. */
     fun cancel(
@@ -46,10 +47,13 @@ object MockApiCleanup {
         token: String? = null,
     ): Pair<Int, String> {
         var last = 0 to ""
-        repeat(ATTEMPTS) {
+        repeat(ATTEMPTS) { attempt ->
             last = send(method, path, body, token)
             val retryable = last.first == 429 || last.first >= 500
             if (!retryable) return last
+            // The rate limiter refills every second (`Retry-After: 1`): back off past it before the next try.
+            // A plain sleep is fine here: this runs after the test, with no UI to wait on.
+            Thread.sleep(BACKOFF_MS * (attempt + 1))
         }
         return last
     }
