@@ -59,9 +59,10 @@ class HomeScreenshotTest : ScreenshotTest() {
 
     @Test
     fun loading() {
-        show(HomeUiState.Loading)
-        // The spinner animates forever; freeze the clock so the frame is deterministic.
+        // The spinner animates forever: freeze the clock before composing so it is always on its first frame.
         composeRule.mainClock.autoAdvance = false
+        show(HomeUiState.Loading)
+        composeRule.mainClock.advanceTimeByFrame()
         capture()
     }
 
