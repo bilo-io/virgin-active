@@ -37,8 +37,10 @@ keeps a report and failure screenshots under `~/.maestro/tests/`.
 ## Notes and limits
 
 - **Selectors are visible text and content descriptions** (from `composeResources/values/strings.xml`). The
-  composables have `testTag`s, but Compose only exposes them to UI Automator as resource ids when the root sets
-  `testTagsAsResourceId = true`, which the app doesn't yet. Changing copy means updating these flows.
+  composables have `testTag`s, and debug builds expose them as resource ids (`testTagsAsResourceId` in
+  `MainActivity`, #11), so `id:` selectors would also work in the main window; dialogs are separate windows and
+  keep text selectors. Changing copy means updating these flows. These flows are optional: the on-device suite
+  that runs here is `./gradlew e2eCheck` ([docs/E2E.md](../docs/E2E.md)).
 - **Login is case-sensitive** and every flow but `login.yaml` starts from a clean install, so each one signs in
   fresh. Signing in revokes that user's other session (one session per user), so don't run the flows while
   using the same account elsewhere.

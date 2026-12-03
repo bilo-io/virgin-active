@@ -11,8 +11,8 @@ How I worked through the Virgin Active take-home assessment, step by step. Each 
 | 1 | Security scan of the package before extracting or running it | [1-SECURITY-SCAN.md](1-SECURITY-SCAN.md) | ✅ |
 | 2 | Run the mock API, then understand and document its real behaviour | [2-API.md](2-API.md), [`postman/`](../postman) | ✅ |
 | 3 | Pin down the assignment specification | [3-ASSIGNMENT.md](3-ASSIGNMENT.md) | ✅ |
-| 4 | Build with a parallel agent fleet, one PR per task | PRs [#1](https://github.com/bilo-io/virgin-active/pull/1), [#3](https://github.com/bilo-io/virgin-active/pull/3)–[#8](https://github.com/bilo-io/virgin-active/pull/8) | 🚧 |
-| 5 | Write-up and end-to-end QA | [WRITEUP.md](WRITEUP.md), [`.maestro/`](../.maestro) | 🚧 |
+| 4 | Build with a parallel agent fleet, one PR per task | PRs [#1](https://github.com/bilo-io/virgin-active/pull/1), [#3](https://github.com/bilo-io/virgin-active/pull/3)–[#8](https://github.com/bilo-io/virgin-active/pull/8), [#10](https://github.com/bilo-io/virgin-active/pull/10), [#11](https://github.com/bilo-io/virgin-active/pull/11) | ✅ |
+| 5 | Write-up and end-to-end QA | [WRITEUP.md](WRITEUP.md), [E2E.md](E2E.md), [`images/`](images) | ✅ |
 
 ---
 
@@ -66,7 +66,7 @@ How I worked through the Virgin Active take-home assessment, step by step. Each 
 - Built the foundation in order: the scaffold, app shell, tooling and test harness ([#1](https://github.com/bilo-io/virgin-active/pull/1)), then the core data layer: DTOs, auth/refresh, retries, session, repositories ([#3](https://github.com/bilo-io/virgin-active/pull/3)).
 - Fanned the features out to parallel agents, one git worktree and branch each: reminder F4 ([#4](https://github.com/bilo-io/virgin-active/pull/4)), timetable F5 ([#5](https://github.com/bilo-io/virgin-active/pull/5)), login F1 ([#6](https://github.com/bilo-io/virgin-active/pull/6)), home F2 ([#7](https://github.com/bilo-io/virgin-active/pull/7)), booking F3 ([#8](https://github.com/bilo-io/virgin-active/pull/8)). The number running at once followed the machine's CPU and RAM.
 - Every PR opened as a draft with unit, UI and Roborazzi screenshot tests, got a `code-review` self-review whose findings were fixed, and was merged only after a local `./gradlew ciCheck` gate. GitHub Actions is blocked at the account level, so the workflow is ready but hasn't run.
-- Added a task (T8) to fix screenshot tests that captured blank frames when several builds ran at once.
+- Added a task (T8, [#10](https://github.com/bilo-io/virgin-active/pull/10)) to fix screenshot tests that captured blank frames when several builds ran at once. It traced the problem to Robolectric's asynchronous capture on API 37, fixed it, and proved the fix 10 of 10 under CPU stress. Home and Booking merged on top of it.
 
 **Outcome:** all five features on `main`, each with its own tests and screenshots; the open items from each PR are collected in [WRITEUP.md §6](WRITEUP.md#6-trade-offs-known-gaps-and-what-id-do-next).
 
@@ -76,6 +76,7 @@ How I worked through the Virgin Active take-home assessment, step by step. Each 
 
 **What I did:**
 - Wrote [WRITEUP.md](WRITEUP.md): how to run it, architecture and the resilience design, highlights, API observations for the team, testing with real numbers, trade-offs and next steps, process, AI usage and time spent.
-- Added Maestro end-to-end flows in [`.maestro/`](../.maestro) (login, book → reminder → cancel, waitlist, logout), with screenshots at each step.
-- A QA pass on the emulator against the mock with chaos on, before submitting.
+- Added on-device end-to-end journeys ([#11](https://github.com/bilo-io/virgin-active/pull/11), [E2E.md](E2E.md)): 14 instrumented tests that drive the real app against the live mock and clean up every booking they make. Optional Maestro flows are in [`.maestro/`](../.maestro).
+- A QA pass on the emulator: chaos at 30 % injected `500`s (every failure absorbed; the server log is committed), and the API going down and coming back. Recorded as the GIFs and screenshots in [WRITEUP.md §0](WRITEUP.md#0-see-it-running).
+- Corrected my own API notes when the end-to-end runs hit `429`s at 2–3 requests per second: the rate limit refills at ~1 request per second, not 60.
 
