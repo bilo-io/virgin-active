@@ -10,8 +10,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.testing.KoinIsolationRule
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Rule
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
@@ -46,13 +48,24 @@ abstract class ScreenshotTest {
 
     /** Captures the whole window once the UI is idle. Exact match only: no thresholds (see CLAUDE.md). */
     fun capture() {
+        checkSdk()
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    /** Like [capture], but the whole screen, so dialogs (their own windows) are in the image. */
+    @OptIn(ExperimentalRoborazziApi::class)
+    fun captureScreen() {
+        checkSdk()
+        composeRule.waitForIdle()
+        captureScreenRoboImage()
+    }
+
+    private fun checkSdk() =
         check(Build.VERSION.SDK_INT < FIRST_ASYNC_CAPTURE_SDK) {
             "Screenshot tests need API < $FIRST_ASYNC_CAPTURE_SDK (pin it in robolectric.properties), " +
                 "not ${Build.VERSION.SDK_INT}"
         }
-        composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage()
-    }
 }
 
 /** From this API Robolectric copies the window from HWUI's asynchronous render thread: blank frames under load. */
