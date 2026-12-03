@@ -5,8 +5,10 @@ import android.os.Build
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.bilo.vactive.android.MainActivity
+import com.bilo.vactive.android.startDependencyGraph
 import com.bilo.vactive.auth.domain.SessionManager
 import com.bilo.vactive.reminder.domain.ReminderRepository
 import kotlinx.coroutines.runBlocking
@@ -16,12 +18,14 @@ import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import org.koin.core.context.GlobalContext
+import org.koin.core.context.stopKoin
 
 /**
  * The one rule every journey uses. Around each test it:
  * 1. signs out through the app's own [SessionManager] (clears the Keystore-encrypted session), so every test
  *    starts on Login;
- * 2. leaves launching to the test ([launch]), so the Compose rule is already watching when the activity starts;
+ * 2. leaves launching to the test ([launch], [restartApp]), so the Compose rule is already watching when the
+ *    activity starts;
  * 3. on failure, saves a device screenshot ([FailureScreenshot]) while the activity is still up;
  * 4. undoes every booking the test [track]ed and didn't [untrack] (the mock is in-memory and shared by every run),
  *    and forgets any local reminder for it.
@@ -70,7 +74,8 @@ class E2eRule(
                 FailureScreenshot.capture(description)
                 throw failure
             } finally {
-                scenario?.close()
+                // Cleanup must neither be skipped nor hide the test's own failure.
+                runCatching { scenario?.close() }
                 scenario = null
                 undoBookings()
             }
@@ -79,14 +84,20 @@ class E2eRule(
 
     /** Starts `MainActivity` the way the launcher does. */
     fun launch() {
-        check(scenario == null) { "Already launched; use relaunch()" }
+        check(scenario == null) { "Already launched; use restartApp()" }
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
 
-    /** Destroys the activity and starts a fresh one: a cold UI start in the same process. */
-    fun relaunch() {
+    /**
+     * As close to a cold start as an instrumented test gets (it can't kill its own process): destroys the
+     * activity, throws away the whole Koin graph and builds a new one the way `VActiveApplication` does, then
+     * launches again. Nothing held in memory survives, so the session has to come back from the encrypted store.
+     */
+    fun restartApp() {
         scenario?.close()
         scenario = null
+        stopKoin()
+        startDependencyGraph(InstrumentationRegistry.getInstrumentation().targetContext)
         launch()
     }
 
@@ -111,7 +122,7 @@ class E2eRule(
     private fun undoBookings() {
         bookings.forEach { booking ->
             MockApiCleanup.cancel(booking.user, booking.clubId, booking.classId)
-            runBlocking { koin<ReminderRepository>().cancelReminder(booking.classId) }
+            runCatching { runBlocking { koin<ReminderRepository>().cancelReminder(booking.classId) } }
         }
         bookings.clear()
     }

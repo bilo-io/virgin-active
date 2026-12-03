@@ -41,14 +41,13 @@ class LoginJourneyTest {
     }
 
     @Test
-    fun relaunchRestoresTheStoredSession() {
+    fun restartRestoresTheStoredSession() {
         e2e.launchSignedIn(TestUser.Runner)
-
-        // The session survives in the Keystore-backed store, not only in memory.
         val stored = runBlocking { e2e.koin<SessionStore>().read() }
         assertEquals(TestUser.Runner.username, stored?.user?.email)
 
-        e2e.relaunch()
+        // A fresh object graph: Home can only come back by decrypting the session from the Keystore-backed store.
+        e2e.restartApp()
 
         home.awaitLoaded().assertGreeting(TestUser.Runner)
         login.assertNotShown()
@@ -63,8 +62,8 @@ class LoginJourneyTest {
         login.awaitScreen()
         assertNull(runBlocking { e2e.koin<SessionStore>().read() })
 
-        // And it stays signed out across a relaunch.
-        e2e.relaunch()
+        // And it stays signed out across a restart.
+        e2e.restartApp()
         login.awaitScreen()
     }
 }
