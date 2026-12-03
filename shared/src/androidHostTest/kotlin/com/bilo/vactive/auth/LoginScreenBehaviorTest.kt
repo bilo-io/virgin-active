@@ -15,6 +15,7 @@ import com.bilo.vactive.core.domain.AppResult
 import com.bilo.vactive.core.domain.DomainError
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.testing.FakeAuthRepository
+import com.bilo.vactive.testing.KoinIsolationRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,7 +26,10 @@ import kotlin.test.assertEquals
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-xxhdpi")
 class LoginScreenBehaviorTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val koin = KoinIsolationRule()
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
     private val auth = FakeAuthRepository()
