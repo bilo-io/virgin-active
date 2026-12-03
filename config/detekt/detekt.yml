@@ -11,7 +11,7 @@ naming:
   FunctionNaming:
     # Composables are PascalCase; test names use backticks.
     ignoreAnnotated: ['Composable']
-    excludes: ['**/commonTest/**', '**/androidHostTest/**', '**/test/**']
+    excludes: ['**/commonTest/**', '**/androidHostTest/**', '**/test/**', '**/androidTest/**']
   TopLevelPropertyNaming:
     constantPattern: '[A-Z][A-Za-z0-9_]*'
   MatchingDeclarationName:
@@ -26,13 +26,13 @@ complexity:
   LongMethod:
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
-    excludes: ['**/commonTest/**', '**/androidHostTest/**', '**/test/**']
+    excludes: ['**/commonTest/**', '**/androidHostTest/**', '**/test/**', '**/androidTest/**']
 
 style:
   MagicNumber:
     # Colours, dp and sp values live in Compose code and the theme.
     ignoreAnnotated: ['Composable']
-    excludes: ['**/commonTest/**', '**/androidHostTest/**', '**/test/**', '**/ui/theme/**']
+    excludes: ['**/commonTest/**', '**/androidHostTest/**', '**/test/**', '**/androidTest/**', '**/ui/theme/**']
   UnusedPrivateMember:
     ignoreAnnotated: ['Preview']
   WildcardImport:
