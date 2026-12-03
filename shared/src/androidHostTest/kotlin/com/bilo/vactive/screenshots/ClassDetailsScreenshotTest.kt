@@ -79,23 +79,29 @@ class ClassDetailsScreenshotTest : ScreenshotTest() {
 
     @Test
     fun cancelWarningDialog() {
+        composeRule.mainClock.autoAdvance = false
         render(
             ClassDetailsFixtures.content(
                 ClassDetailsFixtures.soonBooked,
                 cancelPrompt = CancelPrompt(leavingWaitlist = false, withinWarningWindow = true),
             ),
         )
+        // A fixed clock, so the dialog's enter transition is always fully settled.
+        composeRule.mainClock.advanceTimeBy(DIALOG_SETTLE_MILLIS)
         captureScreen()
     }
 
     @Test
     fun cancelDialog() {
+        composeRule.mainClock.autoAdvance = false
         render(
             ClassDetailsFixtures.content(
                 ClassDetailsFixtures.laterBooked,
                 cancelPrompt = CancelPrompt(leavingWaitlist = false, withinWarningWindow = false),
             ),
         )
+        // A fixed clock, so the dialog's enter transition is always fully settled.
+        composeRule.mainClock.advanceTimeBy(DIALOG_SETTLE_MILLIS)
         captureScreen()
     }
 
@@ -108,3 +114,5 @@ class ClassDetailsScreenshotTest : ScreenshotTest() {
     @Test
     fun notFound() = shoot(ClassDetailsFixtures.notFound)
 }
+
+private const val DIALOG_SETTLE_MILLIS = 2_000L
