@@ -1,43 +1,21 @@
 package com.bilo.vactive.screenshots
 
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
-import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.testing.AuthFixtures
 import com.bilo.vactive.testing.TimetableFixtures
 import com.bilo.vactive.timetable.presentation.DayFilter
 import com.bilo.vactive.timetable.presentation.TimetableError
 import com.bilo.vactive.timetable.presentation.TimetableScreen
 import com.bilo.vactive.timetable.presentation.TimetableUiState
-import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
-import com.github.takahirom.roborazzi.captureRoboImage
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import kotlin.time.Instant
 
 /** Screenshots of the stateless timetable screen. Sea Point is `+02:00`, Aldersgate (London) `+01:00`. */
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
-class TimetableScreenshotTest {
-    @get:Rule
-    val composeRule = createComposeRule()
-
+class TimetableScreenshotTest : ScreenshotTest() {
     private fun shoot(state: TimetableUiState) {
-        composeRule.setContent {
-            VActiveTheme {
-                TimetableScreen(state = state, onSelectDay = {}, onOpenClass = {
-                    _,
-                    _,
-                    ->
-                }, onRetry = {}, onRefresh = {})
-            }
+        setContent {
+            TimetableScreen(state = state, onSelectDay = {}, onOpenClass = { _, _ -> }, onRetry = {}, onRefresh = {})
         }
-        composeRule.onRoot().captureRoboImage()
+        capture()
     }
 
     @Test

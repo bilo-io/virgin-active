@@ -3,9 +3,11 @@ package com.bilo.vactive.core.di
 import com.bilo.vactive.auth.data.authDataModule
 import com.bilo.vactive.auth.presentation.authPresentationModule
 import com.bilo.vactive.booking.data.bookingDataModule
+import com.bilo.vactive.booking.presentation.bookingPresentationModule
 import com.bilo.vactive.core.config.AppConfig
 import com.bilo.vactive.core.network.networkModule
 import com.bilo.vactive.home.data.homeDataModule
+import com.bilo.vactive.home.presentation.homePresentationModule
 import com.bilo.vactive.reminder.reminderModule
 import com.bilo.vactive.timetable.data.timetableDataModule
 import com.bilo.vactive.timetable.presentation.timetablePresentationModule
@@ -38,7 +40,8 @@ fun dataModules(): List<Module> =
     listOf(networkModule, authDataModule, homeDataModule, timetableDataModule, bookingDataModule)
 
 /** ViewModels, one module per feature. */
-fun presentationModules(): List<Module> = listOf(timetablePresentationModule, authPresentationModule)
+fun presentationModules(): List<Module> =
+    listOf(timetablePresentationModule, authPresentationModule, homePresentationModule, bookingPresentationModule)
 
 /** App-wide singletons: configuration and the clock (inject it, never call `Clock.System` directly). */
 fun coreModule(config: AppConfig): Module =

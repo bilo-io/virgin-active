@@ -16,7 +16,7 @@ import androidx.navigation.toRoute
 import com.bilo.vactive.app.navigation.AppRoute
 import com.bilo.vactive.auth.domain.SessionManager
 import com.bilo.vactive.auth.presentation.LoginRoute
-import com.bilo.vactive.booking.ClassDetailsScreen
+import com.bilo.vactive.booking.presentation.ClassDetailsRoute
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -71,7 +71,7 @@ fun VActiveApp(
             }
             composable<AppRoute.ClassDetails> { entry ->
                 val route = entry.toRoute<AppRoute.ClassDetails>()
-                ClassDetailsScreen(
+                ClassDetailsRoute(
                     clubId = route.clubId,
                     classId = route.classId,
                     onBack = { navController.popBackStack() },

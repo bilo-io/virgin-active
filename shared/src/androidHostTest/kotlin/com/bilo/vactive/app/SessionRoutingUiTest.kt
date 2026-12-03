@@ -10,8 +10,13 @@ import com.bilo.vactive.auth.domain.SessionManager
 import com.bilo.vactive.auth.domain.SessionState
 import com.bilo.vactive.auth.presentation.LoginTags
 import com.bilo.vactive.auth.presentation.LoginViewModel
+import com.bilo.vactive.home.domain.HomeRepository
+import com.bilo.vactive.home.presentation.homePresentationModule
 import com.bilo.vactive.testing.AuthFixtures
 import com.bilo.vactive.testing.FakeAuthRepository
+import com.bilo.vactive.testing.FakeHomeRepository
+import com.bilo.vactive.testing.FixedClock
+import com.bilo.vactive.testing.KoinIsolationRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,12 +27,16 @@ import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.time.Clock
 
 /** The app shell reacting to [SessionState], with a fake repository and no network. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-xxhdpi")
 class SessionRoutingUiTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val koin = KoinIsolationRule()
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
     private fun launch(auth: FakeAuthRepository) {
@@ -40,7 +49,10 @@ class SessionRoutingUiTest {
                         module {
                             single { manager }
                             viewModelOf(::LoginViewModel)
+                            single<HomeRepository> { FakeHomeRepository() }
+                            single<Clock> { FixedClock() }
                         },
+                        homePresentationModule,
                     )
                 },
             ) { VActiveApp(sessionManager = manager) }

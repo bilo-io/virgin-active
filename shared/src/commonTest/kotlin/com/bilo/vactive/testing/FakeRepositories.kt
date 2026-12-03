@@ -12,6 +12,7 @@ import com.bilo.vactive.home.domain.HomeManifest
 import com.bilo.vactive.home.domain.HomeRepository
 import com.bilo.vactive.timetable.domain.Timetable
 import com.bilo.vactive.timetable.domain.TimetableRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
 import org.koin.core.module.Module
@@ -73,12 +74,17 @@ class FakeTimetableRepository(
 ) : TimetableRepository {
     val calls = mutableListOf<Pair<String, LocalDate?>>()
 
+    /** When set, `timetable` suspends until it completes, then returns the result as it was when called. */
+    var gate: CompletableDeferred<Unit>? = null
+
     override suspend fun timetable(
         clubId: String,
         date: LocalDate?,
     ): AppResult<Timetable> {
         calls += clubId to date
-        return result
+        val answer = result
+        gate?.await()
+        return answer
     }
 }
 
@@ -89,11 +95,15 @@ class FakeBookingRepository(
     val bookCalls = mutableListOf<Pair<String, String>>()
     val cancelCalls = mutableListOf<Pair<String, String>>()
 
+    /** When set, `book` and `cancel` suspend until it completes: lets a test tap again mid-request. */
+    var gate: CompletableDeferred<Unit>? = null
+
     override suspend fun book(
         clubId: String,
         classId: String,
     ): AppResult<BookingResult> {
         bookCalls += clubId to classId
+        gate?.await()
         return bookResult
     }
 
@@ -102,6 +112,7 @@ class FakeBookingRepository(
         classId: String,
     ): AppResult<Unit> {
         cancelCalls += clubId to classId
+        gate?.await()
         return cancelResult
     }
 }
