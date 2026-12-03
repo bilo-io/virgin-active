@@ -41,7 +41,7 @@ keeps a report and failure screenshots under `~/.maestro/tests/`.
   `MainActivity`, #11), so `id:` selectors would also work in the main window; dialogs are separate windows and
   keep text selectors. Changing copy means updating these flows. These flows are optional: the on-device suite
   that runs here is `./gradlew e2eCheck` ([docs/E2E.md](../docs/E2E.md)).
-- **Login is case-sensitive** and every flow but `login.yaml` starts from a clean install, so each one signs in
+- **Login is case-sensitive** and every flow starts from a clean install (`login.yaml` first checks the wrong-password error), so each one signs in
   fresh. Signing in revokes that user's other session (one session per user), so don't run the flows while
   using the same account elsewhere.
 - **`book-and-cancel.yaml` needs a class later today with spots left** on the default day chip (today). Late in

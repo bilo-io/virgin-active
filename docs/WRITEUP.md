@@ -302,7 +302,7 @@ screenshot, and real journeys run on a device against the live API.
              ╱─────────────╲
             ╱               ╲ Unit (commonTest)             183 tests: network, auth, parsing, ViewModels
            ╱─────────────────╲
-                    ▼  fast, headless, every commit (ciCheck: 265 host tests in ~30 s warm)
+                    ▼  fast, headless, every commit (ciCheck: 264 shared + 1 app test, ~30 s warm)
 ```
 
 📊 Counted from `@Test` annotations and committed PNGs on `main`:
@@ -451,7 +451,7 @@ blank frame. Here is how it was solved:
     plugin; `EncryptedSharedPreferences` (deprecated) in favour of Tink + Keystore; detekt 2.0 (alpha); an
     automated "Configure Renovate" PR I closed. Merging was gated on a human decision: agents could open drafts
     but not mark them ready.
-  - <!-- TODO(owner): add one or two concrete places where you changed or threw away what the AI produced. -->
+<!-- TODO(owner): add a bullet with one or two concrete places where you changed or threw away what the AI produced. -->
 - **What I'd do differently with more time.** Give the fleet a shared test-isolation harness from day one: the
   screenshot flakiness came from parallel agents each adding Koin test setups that leaked between tests, and it
   only showed up when several Gradle builds ran at once. I'd also verify on iOS before parallelising, and keep
@@ -479,4 +479,5 @@ Timeline (SAST), from the build log:
 | <!-- TODO(owner) --> | Submission |
 
 The brief suggests 3–4 hours. The engineering manager confirmed that's a guideline, so I gave myself a window
-of Sat 28 Nov 09:30 → Mon 30 Nov 09:30 SAST and say here what I actually spent.
+of Sat 28 Nov 09:30 → Mon 30 Nov 09:30 SAST and say here what I actually spent. The Thu 3 Dec work (the
+screenshot fix, the last two merges, on-device tests, QA and the visual tour) came after that window, as extra polish.

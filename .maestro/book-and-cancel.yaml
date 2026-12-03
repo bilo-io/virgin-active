@@ -9,9 +9,10 @@ tags: [booking]
     visible: "Classes This Week"
     timeout: 30000
 - takeScreenshot: book-01-timetable
-# Bookable rows show "N spots"; past rows are disabled and announce "Class has already started".
+# Bookable rows show "N spots". Past rows keep their "N spots" label but are disabled, so match enabled rows only.
 - tapOn:
     text: ".*\\d+ spots?.*"
+    enabled: true
 - extendedWaitUntil:
     visible: "Class Details"
     timeout: 30000
