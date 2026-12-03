@@ -4,6 +4,12 @@ A take-home client for the Virgin Active mock API: login, a server-driven home s
 reminders and the weekly timetable. Android and iOS share networking, data, business logic **and UI**
 (Compose Multiplatform).
 
+| Sign in | Book → reminder → cancel | Under 30 % injected server errors |
+|:---:|:---:|:---:|
+| <img src="docs/images/flow-login.gif" width="200" alt="Signing in"> | <img src="docs/images/flow-book.gif" width="200" alt="Booking, setting a reminder, cancelling"> | <img src="docs/images/flow-chaos.gif" width="200" alt="Book and cancel with chaos on"> |
+
+More flows and screenshots: [write-up §0](docs/WRITEUP.md#0-see-it-running).
+
 | Doc | What it holds |
 |---|---|
 | [docs/WRITEUP.md](docs/WRITEUP.md) | **The submission write-up**: how to run, approach, API observations, testing, next steps |

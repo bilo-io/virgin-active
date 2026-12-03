@@ -19,6 +19,42 @@ quirks.
 
 ---
 
+## 0. See it running
+
+Recorded on a Pixel 7 emulator (Android 15) against the real mock API. The status bar is in demo mode, so the
+clock always reads 9:30. Every image lives in [`docs/images/`](images).
+
+| Sign in | Home → timetable | Book → reminder → cancel |
+|:---:|:---:|:---:|
+| <img src="images/flow-login.gif" width="220" alt="Signing in as competitive.swimmer and landing on Home"> | <img src="images/flow-browse.gif" width="220" alt="Scrolling Home, View all, filtering the timetable by day"> | <img src="images/flow-book.gif" width="220" alt="Booking Friday Flow, setting a reminder one hour before, cancelling"> |
+| **Waitlist on a full class** | **Two users, two server-driven homes** | **30 % injected server errors** |
+| <img src="images/flow-waitlist.gif" width="220" alt="Joining the waitlist as number 1, then leaving it"> | <img src="images/flow-switch-user.gif" width="220" alt="Signing out and signing in as avid.runner, whose home layout differs"> | <img src="images/flow-chaos.gif" width="220" alt="A full book and cancel journey with chaos at 30 % failures and up to 3.5 s latency"> |
+| **API down → Try again** | | |
+| <img src="images/flow-offline.gif" width="220" alt="Mock API stopped: error state with Try again; API back: Home loads"> | | |
+
+The chaos run's server log ([`chaos-run.log`](chaos-run.log)) shows what the user didn't see. Of 12 requests,
+5 were injected `500`s. The cancel failed twice and succeeded on the third attempt, and every retry carried the
+**same `X-Request-ID`**. The user saw spinners, no errors, and a correct booking state.
+
+<details>
+<summary>Screenshots (tap to expand)</summary>
+
+| Login | Home · competitive.swimmer | Home · avid.runner | Timetable |
+|:---:|:---:|:---:|:---:|
+| <img src="images/login.png" width="180" alt="Login"> | <img src="images/home-competitive-swimmer.png" width="180" alt="Home for competitive.swimmer"> | <img src="images/home-avid-runner.png" width="180" alt="Home for avid.runner"> | <img src="images/timetable.png" width="180" alt="Timetable"> |
+| **Class details** | **Booking confirmed** | **Reminder lead time** | **Reminder set** |
+| <img src="images/class-details.png" width="180" alt="Class details"> | <img src="images/booking-confirmed.png" width="180" alt="Booking confirmed with booking ID"> | <img src="images/reminder-picker.png" width="180" alt="Reminder lead-time picker"> | <img src="images/reminder-set.png" width="180" alt="Reminder set one hour before"> |
+| **Cancel dialog** | **Full class** | **On the waitlist** | **API unreachable** |
+| <img src="images/cancel-dialog.png" width="180" alt="Cancel booking dialog"> | <img src="images/class-full.png" width="180" alt="Full class with Join Waitlist"> | <img src="images/waitlisted.png" width="180" alt="Number 1 on the waitlist"> | <img src="images/offline-error.png" width="180" alt="Error state with Try again"> |
+
+States that are hard to reach live, such as the 12-hour cancel warning, loading and empty states, and the second
+user's data, are covered by the 57 Roborazzi baselines in
+[`shared/src/androidHostTest/screenshots/`](../shared/src/androidHostTest/screenshots).
+
+</details>
+
+---
+
 ## 1. How to run it
 
 ### Mock API
@@ -36,6 +72,9 @@ CHAOS_FAILURE_RATE=0 CHAOS_LATENCY_RATE=0 ./jre/Contents/Home/bin/java -jar vact
 
 Test users: `avid.runner@virginactive.mock` and `competitive.swimmer@virginactive.mock`, both `password123`.
 The app is meant to be used with chaos **on**; turning it off just makes manual testing faster.
+
+If the bundled `./jre` hangs on start (it did once on my Mac, even for `java -version`, probably a pending
+Gatekeeper check), any JDK 21 runs the same JAR: `/path/to/jdk-21/bin/java -jar vactive-mock-api.jar …`.
 
 ### Android (the platform the brief reviews on)
 
@@ -63,11 +102,12 @@ manual-only until that has been done once.
 
 ### Tests
 
-Everything runs headless from Gradle: no emulator or simulator.
+Everything except the on-device end-to-end layer runs headless from Gradle, with no emulator or simulator.
 
 | Command | What it does |
 |---|---|
 | `./gradlew ciCheck` | What CI runs: Spotless, detekt, all unit + UI tests, Roborazzi verify, debug APK |
+| `./gradlew e2eCheck` | On-device end-to-end journeys on a running emulator against the live mock (see [E2E.md](E2E.md)) |
 | `./gradlew :shared:testAndroidHostTest` | Shared unit + Compose UI tests on the JVM (Robolectric) |
 | `./gradlew :shared:recordRoborazziAndroidHostTest` | Re-record screenshot baselines |
 | `./gradlew :shared:verifyRoborazziAndroidHostTest` | Fail on any screenshot diff; diffs land in `shared/build/outputs/roborazzi/` |
@@ -203,9 +243,14 @@ user. This is where most of the depth went.
   being bookable without a reload.
 - **Client-side guards the server doesn't enforce.** The API accepts bookings outside the timetable week and
   cancelling past bookings; the client never sends either.
-- **Headless screenshot tests for every screen and state.** Roborazzi on Robolectric renders the stateless
-  screens from real-response fixtures and a fixed clock, so there are 57 committed baselines for both test users
-  that CI diffs without an emulator.
+- **Headless screenshot tests for every screen and state, made deterministic.** Roborazzi on Robolectric renders
+  the stateless screens from real-response fixtures and a fixed clock, so CI diffs 57 committed baselines for
+  both test users without an emulator. When they flaked under load I traced it to Robolectric's async capture
+  on API 37 and fixed the cause. Then I proved it 10 of 10 under CPU stress, and the fix flushed out a baseline
+  that had been recorded blank (§5).
+- **Resilience you can watch.** The chaos GIF in §0 runs a full book-and-cancel journey with 30 % injected
+  `500`s. The server log shows a cancel that failed twice and succeeded on the third attempt, all under one
+  `X-Request-ID`, invisible to the user.
 - **Secrets stay out of logs.** `LoginUiState.toString()` redacts the password, the
   password is never stored, and the HTTP logger never prints headers or bodies.
 
@@ -240,27 +285,72 @@ What I'd raise on day one. Full detail and evidence in [2-API.md](2-API.md) (§5
 
 ## 5. Testing strategy
 
-<!-- TODO(owner): refresh this table after #7, #8 and the screenshot-stability fix (T8) merge; phase 2 re-counts. -->
-
 The brief says "some tests on the parts you care most about". The parts I care most about are the network layer
-and the state machines, so that's where the unit tests are densest; every screen also has screenshot tests.
+and the state machines, so that's where the unit tests are densest. Every screen state also has a pixel-exact
+screenshot, and real journeys run on a device against the live API.
 
-📊 Counted from the source (`@Test` annotations and committed PNGs) on `main` + #7 (Home) + #8 (Booking):
+### The pyramid
+
+```
+                    ▲  slow, real device, real API          E2E_PYRAMID_LINE
+                   ╱ ╲
+                  ╱   ╲   Chaos QA (manual, recorded)       30 % 500s + latency, offline → retry
+                 ╱─────╲
+                ╱       ╲  Screenshots (Roborazzi)          57 pixel-exact baselines, both users, every state
+               ╱─────────╲
+              ╱           ╲ Compose UI behaviour            24 tests on Robolectric, JVM only
+             ╱─────────────╲
+            ╱               ╲ Unit (commonTest)             183 tests: network, auth, parsing, ViewModels
+           ╱─────────────────╲
+                    ▼  fast, headless, every commit (ciCheck: 265 host tests in ~30 s warm)
+```
+
+📊 Counted from `@Test` annotations and committed PNGs on `main`:
 
 | Layer | Tool | Tests | What it covers |
 |---|---|---|---|
-| Unit (`commonTest`) | `kotlin.test`, coroutines-test, Turbine, Ktor `MockEngine`, koin-test | 183 | Manifest parsing (unknown/broken blocks), auth: refresh, single-flight, rotation, restore; retry/backoff/`Retry-After`; error mapping for every observed `error`; booking 409-after-retry; timetable sorting; 12-hour boundary; reminder scheduling; every ViewModel's state transitions (Class Details alone has 37) |
-| Compose UI behaviour (`androidHostTest`) | `createComposeRule` on Robolectric | 24 | Buttons enable/disable, IME submit, navigation callbacks (incl. Home "View all" → Classes for that club), session routing (expired → login, sign out), cancel dialogs |
-| Screenshots (`androidHostTest`) | Roborazzi on Robolectric | 57 baselines | Every screen in loading / content / empty / error states, for both test users where data differs, plus dialogs and banners |
-| Live smoke (opt-in) | real HTTP | 1 | Login, `/me`, manifest, timetable sorting and refresh against the running mock |
+| Unit (`commonTest`) | `kotlin.test`, coroutines-test, Turbine, Ktor `MockEngine`, koin-test | 183 | Manifest parsing (unknown and broken blocks); auth (refresh, single-flight, rotation, restore); retry, backoff and `Retry-After`; error mapping for every observed `error`; booking 409-after-retry; timetable sorting; the 12-hour boundary; reminder scheduling; every ViewModel's state transitions (Class Details alone has 37) |
+| Compose UI behaviour (`androidHostTest`) | `createComposeRule` + `KoinIsolationRule` on Robolectric | 24 | Buttons enabling and disabling; IME submit; navigation callbacks (including Home "View all" → Classes for that club); session routing (expired → login, sign out); the booking flow on a two-screen nav graph; cancel dialogs |
+| Screenshots (`androidHostTest`) | Roborazzi on Robolectric, `ScreenshotTest` base | 57 baselines | Every screen in its loading, content, empty and error states, for both test users where the data differs, plus dialogs and banners |
+| Live smoke (opt-in) | real HTTP against the mock | 1 | Login, `/me`, manifest, timetable sorting and refresh |
+| On-device end to end | androidx.test + Compose UI test, `./gradlew e2eCheck` | E2E_COUNT | E2E_SCOPE |
+| Chaos QA | the mock's own fault injection, recorded | 2 runs | A full journey at 30 % `500`s and 0.5–3.5 s latency; API down → error → Try again (see §0) |
 | Android app | JUnit | 1 | `BuildConfig` base URL |
-| End to end | Maestro | 4 flows | Login, book → reminder → cancel, waitlist (best effort), logout, with screenshots (`.maestro/`) |
 
-**How screenshots are verified headlessly.** Screenshot tests render the stateless `XScreen` inside
-`VActiveTheme` with fixture state (real API responses with dates shifted to a fixed week) and a `FixedClock`,
-on Robolectric with native graphics and Pixel 7 qualifiers. Baselines are committed in
-`shared/src/androidHostTest/screenshots/`; `verifyRoborazziAndroidHostTest` fails on any pixel diff and writes the
-comparison images, which CI uploads as an artifact.
+**Visual checks without a device (the Playwright question).** Playwright drives browsers, so it can't drive a
+native Compose app. The native equivalents are:
+
+- **Roborazzi on Robolectric:** pixel-exact visual regression on the JVM, no emulator, on every commit.
+- **Instrumented Compose UI tests:** on-device journeys, the closest thing to Playwright, saving a device
+  screenshot when a test fails.
+- **Maestro flows** in [`.maestro/`](../.maestro): optional YAML end-to-end flows, if the Maestro CLI is installed.
+
+Screenshot tests render the stateless `XScreen` with fixture state (real API responses with the dates shifted to
+a fixed week) and a `FixedClock`. Baselines are committed in `shared/src/androidHostTest/screenshots/`.
+`verifyRoborazziAndroidHostTest` fails on any pixel diff and writes a reference / diff / new comparison image,
+which CI uploads.
+
+**Making screenshots deterministic (a story worth telling).** Under load, screenshot tests sometimes captured a
+blank frame. Here is how it was solved:
+
+- **Root cause.** `compileSdk` 37 made Robolectric run the tests on API 37. From that API it always uses real
+  draw traversals, and Roborazzi's `PixelCopy` reads whatever frame HWUI's *asynchronous* render thread last
+  queued. On a busy machine that is still the empty window background (`#FAFAFA`).
+- **Fixes that didn't work:**
+  - a software render mode (ignored on API 37)
+  - a frame-commit callback (never fires under Robolectric)
+  - a render-thread fence (it cut blank frames from about 50 % to 1 in 9, but not to zero)
+- **The fix** ([#10](https://github.com/bilo-io/virgin-active/pull/10)):
+  - host tests run on API 36, where capture is synchronous, while the app still compiles against 37
+  - a shared `ScreenshotTest` base turns ripples off and isolates Koin per test
+  - a written rule: never use thresholds or retries; a diff that comes and goes is a determinism bug
+- **Proof.** 10 consecutive runs with `--rerun-tasks --no-build-cache`, 3 of them under four CPU stressors:
+  10 of 10 green, 181 of 181 tests each time.
+- **What the fix flushed out.** It exposed two latent bugs, both fixed:
+  - one committed baseline (Home · loading) *was itself a blank frame*, recorded under the old bug
+  - a dialog screenshot drifted by 2 pixels until it ran on a fixed clock
+
+  The build cache had been hiding all of this: it replays a green test task, so a plain rerun proves nothing.
 
 **What isn't automated:** the Android Keystore and iOS Keychain stores (no Keystore on Robolectric, no simulator
 here; every test uses an in-memory store behind the same interface), and the real notification/calendar
@@ -292,14 +382,15 @@ integrations, which I checked by hand on the emulator.
 | Home | A failed silent refresh keeps stale content without a snackbar; `now` isn't re-evaluated while the screen stays open; "Try again" shows on a session-expired error; day/month literals in `HomeFormat` |
 | Login | No screenshot of the top bar / sign-out menu; the "session expired" banner reappears after editing a field; disabled fields drop focus; the error banner isn't a live region; duplicated auth test fakes; `AuthRepositoryImpl.login` can throw if the secure-storage write fails |
 | Reminder | Two "expression unused" compiler warnings in `ReminderActions.kt` |
-| Tests | Screenshot tests sometimes captured a blank frame on a heavily loaded machine, and `FakeKoin` leaked a Koin context across tests in one fork. <!-- TODO(owner): replace with the T8 outcome once it merges. --> |
+| Tests | Screenshot tests run on API 36 while the app compiles against 37: the price of a synchronous capture (see §5). Revisit when Robolectric's API 37 capture path is synchronous |
 | Tokens | A failed secure-storage write after a refresh is logged, not surfaced (next launch: "session expired") |
 
 ### What I'd add next, in order
 
 1. **Run iOS end to end** in Xcode, add the notification delegate, and turn the iOS CI job on.
 2. **Turn on CI** once the account block is lifted; the workflow already verifies screenshots and uploads diffs.
-3. **Maestro in CI** on an emulator with the mock (flows are in `.maestro/`), run with chaos on.
+3. **End-to-end in CI** on an emulator with the mock (`e2eCheck`, with `android-emulator-runner`), run once
+   with chaos off and once with chaos on.
 4. **Offline-first cache** (SQLDelight): show the last timetable and home instantly, sync in the background, queue
    bookings made offline with the same idempotent-retry rule.
 5. **Multi-module** split (`core:network`, `core:ui`, one module per feature) with convention plugins, once more
@@ -328,9 +419,11 @@ integrations, which I checked by hand on the emulator.
 4. **Build with a parallel agent fleet.** A scaffold PR (#1) and a core data-layer PR (#3) first, then one PR per
    feature built in parallel in separate git worktrees: reminder (#4), timetable (#5), login (#6), home (#7) and
    booking (#8). Every PR opened as a draft, got a `code-review` self-review whose findings were fixed, and was
-   merged only after a local `./gradlew ciCheck` gate (CI was blocked). A dedicated task (T8) chased the
-   screenshot-test flakiness that appeared under load.
-5. **Write-up and end-to-end QA**: this document and the Maestro flows, then a QA pass with chaos on.
+   merged only after a local `./gradlew ciCheck` gate (CI was blocked). A dedicated task (T8, #10) chased the
+   screenshot-test flakiness that appeared under load down to its root cause instead of loosening thresholds.
+5. **Prove it on a device**: on-device end-to-end journeys against the live mock, a recorded chaos-on QA pass
+   (30 % injected `500`s) and an API-down recovery, and the screenshots and GIFs in §0.
+6. **Write-up**: this document.
 
 ---
 
@@ -377,7 +470,8 @@ Timeline (SAST), from the build log:
 | ~12:58 | #6 login merged |
 | ~13:10 | #8 booking reviewed; #7 home reviewed; both wait on the screenshot-flakiness fix (T8) |
 | ~13:12 | Write-up and Maestro flows started |
-| <!-- TODO(owner) --> | #7, #8, T8 merged; chaos-on QA; submission |
+| Thu 3 Dec | Screenshot determinism fix (#10) proven 10/10 and merged; #7 home and #8 booking merged on top; on-device end-to-end tests; chaos-on QA; screenshots and GIFs |
+| <!-- TODO(owner) --> | Submission |
 
 The brief suggests 3–4 hours. The engineering manager confirmed that's a guideline, so I gave myself a window
 of Sat 28 Nov 09:30 → Mon 30 Nov 09:30 SAST and say here what I actually spent.
