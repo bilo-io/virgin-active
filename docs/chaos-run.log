@@ -1,0 +1,12 @@
+2026-12-03 15:13:34.382  POST /auth/login → 200 (95ms)  req=b16723f9
+2026-12-03 15:13:38.865  GET /home/manifest → 200 (3151ms)  req=98a92b15
+2026-12-03 15:13:48.304  GET /clubs/club_aldersgate/classes/timetable → 200 (3009ms)  req=235a3470
+2026-12-03 15:13:53.981  GET /clubs/club_aldersgate/classes/timetable → 500 (14ms)  req=85b0ad31
+2026-12-03 15:13:58.153  GET /clubs/club_aldersgate/classes/timetable → 200 (3501ms)  req=85b0ad31
+2026-12-03 15:14:06.523  POST /clubs/club_aldersgate/classes/ag-friday-flow::2026-12-04/bookings → 201 (2595ms)  req=f0213ca7
+2026-12-03 15:14:17.487  DELETE /clubs/club_aldersgate/classes/ag-friday-flow::2026-12-04/bookings → 500 (22ms)  req=7ca92e7d
+2026-12-03 15:14:18.197  DELETE /clubs/club_aldersgate/classes/ag-friday-flow::2026-12-04/bookings → 500 (6ms)  req=7ca92e7d
+2026-12-03 15:14:20.654  DELETE /clubs/club_aldersgate/classes/ag-friday-flow::2026-12-04/bookings → 204 (1254ms)  req=7ca92e7d
+2026-12-03 15:14:20.703  GET /clubs/club_aldersgate/classes/timetable → 500 (3ms)  req=012cd144
+2026-12-03 15:14:21.475  GET /clubs/club_aldersgate/classes/timetable → 500 (4ms)  req=012cd144
+2026-12-03 15:14:23.733  GET /clubs/club_aldersgate/classes/timetable → 200 (1223ms)  req=012cd144

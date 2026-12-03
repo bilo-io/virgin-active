@@ -1,0 +1,36 @@
+# F1 · Login: wrong password shows an error, then a real sign-in lands on Main (Home tab).
+appId: com.bilo.vactive
+env:
+  USERNAME: competitive.swimmer@virginactive.mock
+  PASSWORD: password123
+tags: [smoke, auth]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Sign in to your account"
+    timeout: 15000
+- takeScreenshot: login-01-empty
+- tapOn: "Email"
+- inputText: ${USERNAME}
+- tapOn: "Password"
+- inputText: "wrong-password"
+- hideKeyboard
+- tapOn: "Sign In"
+- extendedWaitUntil:
+    visible: "Incorrect email or password."
+    timeout: 15000
+- takeScreenshot: login-02-invalid-credentials
+- runFlow: subflows/sign-in.yaml
+- assertVisible: "Home"
+- assertVisible: "Classes"
+- takeScreenshot: login-03-home
+# Session restore (F1.4): relaunch without clearing state skips the login screen.
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "Classes"
+    timeout: 30000
+- assertNotVisible: "Sign in to your account"
+- takeScreenshot: login-04-restored

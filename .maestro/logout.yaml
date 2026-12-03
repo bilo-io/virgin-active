@@ -1,0 +1,19 @@
+# F1.5 · Sign out from the overflow menu returns to Login, and a relaunch stays logged out.
+appId: com.bilo.vactive
+tags: [smoke, auth]
+---
+- runFlow: subflows/sign-in.yaml
+- takeScreenshot: logout-01-home
+- tapOn: "More options"
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign in to your account"
+    timeout: 10000
+- takeScreenshot: logout-02-login
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "Sign in to your account"
+    timeout: 15000
+- takeScreenshot: logout-03-relaunch

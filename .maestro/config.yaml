@@ -1,0 +1,10 @@
+# `maestro test .maestro/` runs the top-level flows only; subflows/ holds reusable steps.
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - login
+    - book-and-cancel
+    - waitlist
+    - logout
