@@ -10,8 +10,12 @@ import com.bilo.vactive.auth.domain.SessionManager
 import com.bilo.vactive.auth.domain.SessionState
 import com.bilo.vactive.auth.presentation.LoginTags
 import com.bilo.vactive.auth.presentation.LoginViewModel
+import com.bilo.vactive.home.domain.HomeRepository
+import com.bilo.vactive.home.presentation.homePresentationModule
 import com.bilo.vactive.testing.AuthFixtures
 import com.bilo.vactive.testing.FakeAuthRepository
+import com.bilo.vactive.testing.FakeHomeRepository
+import com.bilo.vactive.testing.FixedClock
 import com.bilo.vactive.testing.KoinIsolationRule
 import org.junit.Rule
 import org.junit.Test
@@ -23,6 +27,7 @@ import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.time.Clock
 
 /** The app shell reacting to [SessionState], with a fake repository and no network. */
 @RunWith(RobolectricTestRunner::class)
@@ -44,7 +49,10 @@ class SessionRoutingUiTest {
                         module {
                             single { manager }
                             viewModelOf(::LoginViewModel)
+                            single<HomeRepository> { FakeHomeRepository() }
+                            single<Clock> { FixedClock() }
                         },
+                        homePresentationModule,
                     )
                 },
             ) { VActiveApp(sessionManager = manager) }

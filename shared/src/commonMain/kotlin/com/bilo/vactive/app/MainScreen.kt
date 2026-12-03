@@ -28,7 +28,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.bilo.vactive.app.navigation.MainTabRoute
-import com.bilo.vactive.home.HomeScreen
+import com.bilo.vactive.home.presentation.HomeRoute
 import com.bilo.vactive.resources.Res
 import com.bilo.vactive.resources.app_name
 import com.bilo.vactive.resources.ic_classes
@@ -95,7 +95,20 @@ fun MainScreen(
             startDestination = MainTabRoute.Home,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable<MainTabRoute.Home> { HomeScreen(onOpenClass = onOpenClass) }
+            composable<MainTabRoute.Home> {
+                HomeRoute(
+                    onOpenClass = onOpenClass,
+                    // "View all" opens the Classes tab on that club, with the bottom-bar navigation options.
+                    onOpenTimetable = { clubId ->
+                        tabNavController.navigate(MainTabRoute.Classes(clubId)) {
+                            popUpTo(tabNavController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            // Not restored: a saved Classes entry would bring back its old clubId.
+                            restoreState = false
+                        }
+                    },
+                )
+            }
             composable<MainTabRoute.Classes> { entry ->
                 TimetableRoute(clubId = entry.toRoute<MainTabRoute.Classes>().clubId, onOpenClass = onOpenClass)
             }
