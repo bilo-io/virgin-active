@@ -54,10 +54,13 @@ Every feature PR adds **unit tests and Roborazzi screenshot tests**, all headles
 |---|---|---|
 | `shared/src/commonTest` | Parsing, repositories, use cases, ViewModels | `kotlin.test`, coroutines-test, Turbine, Ktor `MockEngine`, koin-test |
 | `shared/src/androidHostTest` | Compose UI behaviour + screenshots on Robolectric | `createComposeRule` + `KoinIsolationRule` (behaviour), `ScreenshotTest` base + Roborazzi (screenshots) |
+| `androidApp/src/androidTest` | On-device e2e journeys: real `MainActivity` against the running mock ([docs/E2E.md](docs/E2E.md)) | `E2eRule` + robots, Compose UI test, androidx.test; not in `ciCheck` |
 
 - **Fixtures:** fake data mirrors real API responses. Put it in `<Feature>Fixtures` objects under
   `commonTest/.../testing` (next to `Fixtures` and `FixedClock`) so unit and screenshot tests share it.
 - **Fixed clock:** use `FixedClock` (defaults to `Fixtures.NOW`, Fri 15 May 2026). Never depend on real time.
+  The one exception is `androidApp/src/androidTest`: those journeys run against the live mock, whose week is
+  relative to now, so they read real time and pick their classes at run time.
 - **Screenshots:** extend `ScreenshotTest` (it carries the runner, `NATIVE` graphics and the Pixel 7 device; add no
   class annotations). In each test, `setContent { XScreen(state) }` with fixture state, then `capture()`: one PNG per
   screen and state (loading, content, error, empty; both test users where data differs). The base renders inside
@@ -88,6 +91,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21            # JDK 21
 ./gradlew :shared:verifyRoborazziAndroidHostTest          # compare against baselines
 ./gradlew :androidApp:assembleDebug                       # debug APK
 ./gradlew :androidApp:installDebug -Pvactive.apiBaseUrl=http://10.0.2.2:8080
+./gradlew e2eCheck                                        # on-device e2e journeys (emulator + mock running)
 ```
 
 Avoid `./gradlew check` / `build` on a Mac without Xcode: they include iOS link and test tasks.
