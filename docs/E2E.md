@@ -84,6 +84,11 @@ The mock keeps all state in memory and every run shares it, so each test leaves 
 - `android.injected.androidTest.leaveApksInstalledAfterRun=true` (in `gradle.properties`) keeps the app installed
   after the run, so a shared emulator still has it.
 - The calendar path of F4 opens another app, so it is left to the unit tests.
+- **Snackbars take taps.** A snackbar floats over the bottom of the screen, and a tap on a control under it hits
+  the snackbar instead. `ClassDetailsRobot` dismisses any snackbar before each tap (`dismissSnackbars()` in
+  `ComposeWaits.kt`). Without that, the reminder journey failed whenever the class started within 12 hours: the
+  warning banner pushed "Confirm reminder" down under the "You're booked in!" snackbar. A larger system font
+  (`adb shell settings put system font_scale 1.15`) produces the same layout at any time of day.
 - **Known limitation: rows below the fold.** The timetable is a lazy list, so the robots see only the rows that
   are composed for each day. A journey that looks for a class matching a condition (a full one, one with spots)
   can therefore skip even though a matching class exists further down. A skip is never a false pass. The fix is
