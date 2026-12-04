@@ -17,6 +17,20 @@ quirks.
 | [3-ASSIGNMENT.md](3-ASSIGNMENT.md) | The spec I built against: acceptance criteria F1–F5, stack, test plan |
 | [../CLAUDE.md](../CLAUDE.md) | Layout, architecture and testing rules for contributors (human or agent) |
 
+### At a glance
+
+| | |
+|---|---|
+| ✅ **Scope** | F1–F5 built and checked on an Android emulator against the live mock. iOS shares all of the code, UI included, but has not been linked yet (§1) |
+| 🛡️ **Resilience** | Backoff with jitter and `Retry-After`; one `X-Request-ID` across retries; a `409` after a retry counts as success. With 30 % injected `500`s the user sees no errors (§0, §2) |
+| 🔐 **Auth** | Refresh before expiry and after a `401`, single-flight (a test fires 5 parallel `401`s and gets one refresh), sign-out when refresh fails, tokens encrypted with a Keystore key (§2) |
+| 🧩 **Server-driven Home** | A manifest decoder that can't throw: unknown or broken blocks are skipped, never crash the screen (§3) |
+| 🧪 **Tests** | 191 unit · 25 UI · 58 pixel-exact screenshots · 14 on-device journeys. The screenshot flakes were fixed at the root cause, not with thresholds (§5) |
+| 🔍 **API findings** | The documented rate limit was wrong by a factor of 60, found and measured; plus the spec gaps the client guards against (§4) |
+| ⚖️ **Honest gaps** | What's missing and what I'd do next, in order (§6) |
+
+Short on time? Read §0, *Resilience design* in §2, and §5.
+
 ---
 
 ## 0. See it running
@@ -29,8 +43,8 @@ clock always reads 9:30. Every image lives in [`docs/images/`](images).
 | <img src="images/flow-login.gif" width="220" alt="Signing in as competitive.swimmer and landing on Home"> | <img src="images/flow-browse.gif" width="220" alt="Scrolling Home, View all, filtering the timetable by day"> | <img src="images/flow-book.gif" width="220" alt="Booking Friday Flow, setting a reminder one hour before, cancelling"> |
 | **Waitlist on a full class** | **Two users, two server-driven homes** | **30 % injected server errors** |
 | <img src="images/flow-waitlist.gif" width="220" alt="Joining the waitlist as number 1, then leaving it"> | <img src="images/flow-switch-user.gif" width="220" alt="Signing out and signing in as avid.runner, whose home layout differs"> | <img src="images/flow-chaos.gif" width="220" alt="A full book and cancel journey with chaos at 30 % failures and up to 3.5 s latency"> |
-| **API down → Try again** | | |
-| <img src="images/flow-offline.gif" width="220" alt="Mock API stopped: error state with Try again; API back: Home loads"> | | |
+| **API down → Try again** | **Notifications blocked → Settings** | |
+| <img src="images/flow-offline.gif" width="220" alt="Mock API stopped: error state with Try again; API back: Home loads"> | <img src="images/flow-notify-denied.gif" width="220" alt="Reminder with notifications blocked: the app explains, opens Settings, and clears the message once they are on"> | |
 
 The chaos run's server log ([`chaos-run.log`](chaos-run.log)) shows what the user didn't see. Of 12 requests,
 5 were injected `500`s. The cancel failed twice and succeeded on the third attempt, and every retry carried the
@@ -48,7 +62,7 @@ The chaos run's server log ([`chaos-run.log`](chaos-run.log)) shows what the use
 | <img src="images/cancel-dialog.png" width="180" alt="Cancel booking dialog"> | <img src="images/class-full.png" width="180" alt="Full class with Join Waitlist"> | <img src="images/waitlisted.png" width="180" alt="Number 1 on the waitlist"> | <img src="images/offline-error.png" width="180" alt="Error state with Try again"> |
 
 States that are hard to reach live, such as the 12-hour cancel warning, loading and empty states, and the second
-user's data, are covered by the 57 Roborazzi baselines in
+user's data, are covered by the 58 Roborazzi baselines in
 [`shared/src/androidHostTest/screenshots/`](../shared/src/androidHostTest/screenshots).
 
 </details>
@@ -244,7 +258,7 @@ user. This is where most of the depth went.
 - **Client-side guards the server doesn't enforce.** The API accepts bookings outside the timetable week and
   cancelling past bookings; the client never sends either.
 - **Headless screenshot tests for every screen and state, made deterministic.** Roborazzi on Robolectric renders
-  the stateless screens from real-response fixtures and a fixed clock, so CI diffs 57 committed baselines for
+  the stateless screens from real-response fixtures and a fixed clock, so CI diffs 58 committed baselines for
   both test users without an emulator. When they flaked under load I traced it to Robolectric's async capture
   on API 37 and fixed the cause. Then I proved it 10 of 10 under CPU stress, and the fix flushed out a baseline
   that had been recorded blank (§5).
@@ -296,22 +310,22 @@ screenshot, and real journeys run on a device against the live API.
                    ╱ ╲
                   ╱   ╲   Chaos QA (manual, recorded)       30 % 500s + latency, offline → retry
                  ╱─────╲
-                ╱       ╲  Screenshots (Roborazzi)          57 pixel-exact baselines, both users, every state
+                ╱       ╲  Screenshots (Roborazzi)          58 pixel-exact baselines, both users, every state
                ╱─────────╲
-              ╱           ╲ Compose UI behaviour            24 tests on Robolectric, JVM only
+              ╱           ╲ Compose UI behaviour            25 tests on Robolectric, JVM only
              ╱─────────────╲
-            ╱               ╲ Unit (commonTest)             183 tests: network, auth, parsing, ViewModels
+            ╱               ╲ Unit (commonTest)             191 tests: network, auth, parsing, ViewModels
            ╱─────────────────╲
-                    ▼  fast, headless, every commit (ciCheck: 264 shared + 1 app test, ~30 s warm)
+                    ▼  fast, headless, every commit (ciCheck: 274 shared + 1 app test, ~30 s warm)
 ```
 
 📊 Counted from `@Test` annotations and committed PNGs on `main`:
 
 | Layer | Tool | Tests | What it covers |
 |---|---|---|---|
-| Unit (`commonTest`) | `kotlin.test`, coroutines-test, Turbine, Ktor `MockEngine`, koin-test | 183 | Manifest parsing (unknown and broken blocks); auth (refresh, single-flight, rotation, restore); retry, backoff and `Retry-After`; error mapping for every observed `error`; booking 409-after-retry; timetable sorting; the 12-hour boundary; reminder scheduling; every ViewModel's state transitions (Class Details alone has 37) |
-| Compose UI behaviour (`androidHostTest`) | `createComposeRule` + `KoinIsolationRule` on Robolectric | 24 | Buttons enabling and disabling; IME submit; navigation callbacks (including Home "View all" → Classes for that club); session routing (expired → login, sign out); the booking flow on a two-screen nav graph; cancel dialogs |
-| Screenshots (`androidHostTest`) | Roborazzi on Robolectric, `ScreenshotTest` base | 57 baselines | Every screen in its loading, content, empty and error states, for both test users where the data differs, plus dialogs and banners |
+| Unit (`commonTest`) | `kotlin.test`, coroutines-test, Turbine, Ktor `MockEngine`, koin-test | 191 | Manifest parsing (unknown and broken blocks); auth (refresh, single-flight, rotation, restore); retry, backoff and `Retry-After`; error mapping for every observed `error`; booking 409-after-retry; timetable sorting; the 12-hour boundary; reminder scheduling; every ViewModel's state transitions (Class Details alone has 37) |
+| Compose UI behaviour (`androidHostTest`) | `createComposeRule` + `KoinIsolationRule` on Robolectric | 25 | Buttons enabling and disabling; IME submit; the login error announced to screen readers; the shipped day and month names; navigation callbacks (including Home "View all" → Classes for that club); session routing (expired → login, sign out); the booking flow on a two-screen nav graph; cancel dialogs |
+| Screenshots (`androidHostTest`) | Roborazzi on Robolectric, `ScreenshotTest` base | 58 baselines | Every screen in its loading, content, empty and error states, for both test users where the data differs, plus dialogs and banners |
 | Live smoke (opt-in) | real HTTP against the mock | 1 | Login, `/me`, manifest, timetable sorting and refresh |
 | On-device end to end | androidx.test + Compose UI test on an emulator, `./gradlew e2eCheck` | 14 | The real `MainActivity`, Koin graph, Ktor client and Keystore token store against the live mock. F1: wrong password, login, session restored after restart, sign out. F2: both users' homes, View all. F5: week, day filter, past classes disabled. F3: book → confirm → "Booked" on the timetable → cancel; the 12-hour warning (skipped when no class starts within 12 h); waitlist join → leave. F4: reminder set, then removed by cancelling. Every booking is cancelled in cleanup, and a failing test saves a device screenshot ([E2E.md](E2E.md)) |
 | Chaos QA | the mock's own fault injection, recorded | 2 runs | A full journey at 30 % `500`s and 0.5–3.5 s latency; API down → error → Try again (see §0) |
@@ -358,6 +372,9 @@ blank frame. Here is how it was solved:
   the on-device journeys; host tests use an in-memory store behind the same interface.
 - **Notification delivery and the calendar app.** The e2e tests check the reminder state and the scheduled work,
   and I checked the notification itself and the calendar insert by hand on the emulator.
+- **The system permission dialog.** Denied, rationale, permanently denied and the Settings round trip are
+  unit-tested in the ViewModel. The real dialog and Settings page were checked by hand on the emulator (GIF in §0);
+  that check found a stale "notifications are off" message after returning from Settings, now fixed.
 - **A true cold start.** An instrumented test can't kill its own process, so "restart" rebuilds the Koin graph
   and the activity instead.
 
@@ -382,11 +399,11 @@ blank frame. Here is how it was solved:
 |---|---|
 | iOS | Never linked or run (no Xcode on the build machine). Foreground notifications need a `UNUserNotificationCenterDelegate`, not added |
 | CI | GitHub Actions fails with `startup_failure` on every private repo on this account (an account/billing block, not the workflow: `actionlint` passes). The workflow is ready; every PR was merged on a local `./gradlew ciCheck` gate instead |
-| Timetable | The club name shows only for the home club (the API has no club lookup). Weekday/month names are hard-coded English |
+| Timetable | The club name shows only for the home club (the API has no club lookup) |
 | Booking | The waitlist position is known only right after joining; reopening the class shows the waitlist count, because the timetable doesn't carry the position |
-| Home | A failed silent refresh keeps stale content without a snackbar; `now` isn't re-evaluated while the screen stays open; "Try again" shows on a session-expired error; day/month literals in `HomeFormat` |
-| Login | No screenshot of the top bar / sign-out menu; the "session expired" banner reappears after editing a field; disabled fields drop focus; the error banner isn't a live region; duplicated auth test fakes; `AuthRepositoryImpl.login` can throw if the secure-storage write fails |
-| Reminder | Two "expression unused" compiler warnings in `ReminderActions.kt` |
+| Home | `now` isn't re-evaluated while the screen stays open, so a tile that starts meanwhile greys out only on the next refresh |
+| Login | No screenshot of the top bar / sign-out menu; disabled fields drop focus; duplicated auth test fakes; `AuthRepositoryImpl.login` can throw if the secure-storage write fails |
+| Dates | Names come from string resources, but the order of day and month is still English. A real locale pass would use per-locale patterns |
 | Tests | Screenshot tests run on API 36 while the app compiles against 37: the price of a synchronous capture (see §5). Revisit when Robolectric's API 37 capture path is synchronous |
 | Tokens | A failed secure-storage write after a refresh is logged, not surfaced (next launch: "session expired") |
 
