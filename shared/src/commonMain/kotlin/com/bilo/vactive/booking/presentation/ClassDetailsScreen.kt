@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,7 +48,6 @@ import com.bilo.vactive.resources.class_details_keep_booking
 import com.bilo.vactive.resources.class_details_leave_body
 import com.bilo.vactive.resources.class_details_leave_confirm
 import com.bilo.vactive.resources.class_details_leave_title
-import com.bilo.vactive.resources.class_details_loading
 import com.bilo.vactive.resources.class_details_not_found
 import com.bilo.vactive.resources.class_details_stay_waitlisted
 import com.bilo.vactive.resources.class_details_title
@@ -143,7 +141,7 @@ fun ClassDetailsScreen(
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             val details = state.details
             when {
-                state.phase == ClassDetailsUiState.Phase.Loading -> LoadingBody()
+                state.phase == ClassDetailsUiState.Phase.Loading -> ClassDetailsSkeleton()
                 state.phase == ClassDetailsUiState.Phase.NotFound -> NotFoundBody(actions.onBack)
                 state.phase == ClassDetailsUiState.Phase.Error || details == null -> ErrorBody(state.error, actions)
                 else -> ContentBody(state, details, actions, reminderContent)
@@ -228,17 +226,6 @@ private fun CancelDialog(
             }
         },
     )
-}
-
-@Composable
-private fun LoadingBody() {
-    val description = stringResource(Res.string.class_details_loading)
-    Box(
-        modifier = Modifier.fillMaxSize().semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        CircularProgressIndicator()
-    }
 }
 
 @Composable

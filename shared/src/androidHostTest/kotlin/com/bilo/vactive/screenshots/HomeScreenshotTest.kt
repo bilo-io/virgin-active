@@ -59,7 +59,7 @@ class HomeScreenshotTest : ScreenshotTest() {
 
     @Test
     fun loading() {
-        // The spinner animates forever: freeze the clock before composing so it is always on its first frame.
+        // The shimmer animates forever: freeze the clock before composing so it is always on its first frame.
         composeRule.mainClock.autoAdvance = false
         show(HomeUiState.Loading)
         composeRule.mainClock.advanceTimeByFrame()

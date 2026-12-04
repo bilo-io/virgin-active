@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +47,6 @@ import com.bilo.vactive.resources.timetable_error_timeout
 import com.bilo.vactive.resources.timetable_error_unknown
 import com.bilo.vactive.resources.timetable_filter_all
 import com.bilo.vactive.resources.timetable_filter_all_description
-import com.bilo.vactive.resources.timetable_loading
 import com.bilo.vactive.resources.timetable_retry
 import com.bilo.vactive.resources.timetable_title
 import kotlinx.coroutines.delay
@@ -113,7 +111,7 @@ fun TimetableScreen(
             Header(state.clubName)
             when (state.phase) {
                 TimetableUiState.Phase.Loading -> {
-                    LoadingBody()
+                    TimetableSkeleton()
                 }
 
                 TimetableUiState.Phase.Error -> {
@@ -191,17 +189,6 @@ private fun chipTag(filter: DayFilter): String =
         DayFilter.All -> "all"
         is DayFilter.Day -> filter.date.toString()
     }
-
-@Composable
-private fun LoadingBody() {
-    val description = stringResource(Res.string.timetable_loading)
-    Box(
-        modifier = Modifier.fillMaxSize().semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        CircularProgressIndicator()
-    }
-}
 
 @Composable
 private fun ErrorBody(

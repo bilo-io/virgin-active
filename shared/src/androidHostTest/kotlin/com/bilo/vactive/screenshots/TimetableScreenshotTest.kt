@@ -22,6 +22,23 @@ class TimetableScreenshotTest : ScreenshotTest() {
     fun loading() = shoot(TimetableUiState())
 
     @Test
+    fun loadingMidShimmer() {
+        // Frozen clock, then half a sweep: the light band sits mid-row in every bone.
+        composeRule.mainClock.autoAdvance = false
+        setContent {
+            TimetableScreen(
+                state = TimetableUiState(),
+                onSelectDay = {},
+                onOpenClass = { _, _ -> },
+                onRetry = {},
+                onRefresh = {},
+            )
+        }
+        composeRule.mainClock.advanceTimeBy(SHIMMER_HALF_SWEEP_MILLIS)
+        capture()
+    }
+
+    @Test
     fun errorNetwork() = shoot(TimetableUiState(phase = TimetableUiState.Phase.Error, error = TimetableError.Network))
 
     @Test
@@ -71,3 +88,5 @@ class TimetableScreenshotTest : ScreenshotTest() {
             ),
         )
 }
+
+private const val SHIMMER_HALF_SWEEP_MILLIS = 550L
