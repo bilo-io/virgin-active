@@ -1,5 +1,6 @@
 package com.bilo.vactive.android.e2e.robots
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 
 /** Network calls go to a real server, so waits are generous; with chaos off they finish in well under a second. */
 const val NETWORK_TIMEOUT_MS = 20_000L
@@ -47,6 +49,28 @@ fun ComposeTestRule.waitForAbsent(
     matcher: SemanticsMatcher,
     timeoutMillis: Long = NETWORK_TIMEOUT_MS,
 ) = await("no ${matcher.description}", timeoutMillis) { nodes(matcher).isEmpty() }
+
+/** A Material 3 snackbar: a polite live region that can be dismissed. */
+private val isSnackbar =
+    SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss) and
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+
+/**
+ * Dismisses any snackbar on screen (what a swipe does) and waits for it to go. A snackbar floats over the bottom of
+ * the content and takes a tap meant for whatever is under it, so call this before tapping a control down there.
+ */
+fun ComposeTestRule.dismissSnackbars() {
+    repeat(MAX_QUEUED_SNACKBARS) {
+        if (nodes(isSnackbar).isEmpty()) return
+        runCatching { onAllNodes(isSnackbar).onFirst().performSemanticsAction(SemanticsActions.Dismiss) }
+        // A queued one may follow straight away; the next pass dismisses it.
+        runCatching { waitUntil(SNACKBAR_EXIT_MS) { nodes(isSnackbar).isEmpty() } }
+    }
+    waitForAbsent(isSnackbar)
+}
+
+private const val MAX_QUEUED_SNACKBARS = 3
+private const val SNACKBAR_EXIT_MS = 2_000L
 
 fun hasTestTagPrefix(prefix: String): SemanticsMatcher =
     SemanticsMatcher("testTag starts with '$prefix'") {

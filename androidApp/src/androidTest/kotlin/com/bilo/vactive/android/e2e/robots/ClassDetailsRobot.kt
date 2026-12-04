@@ -1,5 +1,6 @@
 package com.bilo.vactive.android.e2e.robots
 
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -70,11 +71,9 @@ class ClassDetailsRobot(
      */
     fun cancelAndConfirm(expectedButtonLabel: String = CANCEL_BOOKING): Boolean {
         rule
-            .onNodeWithTag(
-                CANCEL,
-            ).performScrollTo()
+            .onNodeWithTag(CANCEL)
             .assertTextContains(expectedButtonLabel, substring = true)
-            .performClick()
+            .tap()
         rule.await("the cancel dialog") {
             rule.nodes(hasTestTag(DIALOG)).isNotEmpty() || rule.nodes(hasTestTag(WARNING_DIALOG)).isNotEmpty()
         }
@@ -94,15 +93,15 @@ class ClassDetailsRobot(
 
     fun openReminderPicker() =
         apply {
-            rule.waitFor(hasText(SET_REMINDER)).performScrollTo().performClick()
+            rule.waitFor(hasText(SET_REMINDER)).tap()
             rule.waitFor(hasText(REMIND_ME))
         }
 
-    fun chooseLeadTime(label: String) = apply { rule.waitFor(hasText(label)).performScrollTo().performClick() }
+    fun chooseLeadTime(label: String) = apply { rule.waitFor(hasText(label)).tap() }
 
     /** Confirms and returns the "Reminder set · …" line. */
     fun confirmReminder(): String {
-        rule.waitFor(hasText(CONFIRM_REMINDER)).performScrollTo().performClick()
+        rule.waitFor(hasText(CONFIRM_REMINDER)).tap()
         rule.waitFor(hasText(REMINDER_SET, substring = true))
         return rule
             .onAllNodes(hasText(REMINDER_SET, substring = true))
@@ -116,10 +115,20 @@ class ClassDetailsRobot(
         apply {
             rule
                 .waitFor(hasTestTag(PRIMARY))
-                .performScrollTo()
                 .assertTextContains(label, substring = true)
-                .performClick()
+                .tap()
         }
+
+    /**
+     * Scrolls the control into view and taps it, after clearing any snackbar. Booking shows "You're booked in!"
+     * just as the reminder picker opens; when the 12-hour warning banner pushes the picker down, "Confirm reminder"
+     * lands under that snackbar and a plain click hits the snackbar instead.
+     */
+    private fun SemanticsNodeInteraction.tap() {
+        rule.dismissSnackbars()
+        performScrollTo()
+        performClick()
+    }
 
     companion object {
         const val BOOK = "Book Class"
