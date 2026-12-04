@@ -1,5 +1,9 @@
 package com.bilo.vactive.auth
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -76,13 +80,15 @@ class LoginScreenBehaviorTest {
     }
 
     @Test
-    fun failedLoginShowsTheErrorBanner() {
+    fun failedLoginAnnouncesTheErrorBanner() {
         auth.loginResult = AppResult.Failure(DomainError.InvalidCredentials)
         launch()
         type()
         composeRule.onNodeWithTag(LoginTags.SUBMIT).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(LoginTags.ERROR).assertExists()
+        composeRule
+            .onNodeWithTag(LoginTags.ERROR)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive))
     }
 
     @Test

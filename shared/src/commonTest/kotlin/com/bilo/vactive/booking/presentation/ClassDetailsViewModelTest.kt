@@ -29,6 +29,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -92,8 +94,9 @@ class ClassDetailsViewModelTest {
         val state = vm.state.value
         assertEquals(ClassDetailsUiState.Phase.Content, state.phase)
         assertEquals("Power Spin", vm.details.title)
-        assertEquals("Saturday 16 May", vm.details.date)
-        assertEquals("8:00 AM – 8:45 AM", vm.details.timeRange)
+        assertEquals(LocalDate(2026, 5, 16), vm.details.date)
+        assertEquals(LocalTime(8, 0), vm.details.startsAt)
+        assertEquals(LocalTime(8, 45), vm.details.endsAt)
         assertEquals(ClassDetailsStatus.Available, vm.details.status)
         assertEquals(PrimaryAction.Book, state.primaryAction)
         assertEquals(listOf(ClassDetailsFixtures.CLUB_ID), timetable.calls.map { it.first })

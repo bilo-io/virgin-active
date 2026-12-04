@@ -7,6 +7,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.reminder.domain.LeadTime
+import kotlinx.datetime.LocalDateTime
 
 private val previewOptions = LeadTime.entries.map { LeadTimeOption(it, enabled = true) }
 
@@ -22,7 +23,7 @@ private fun ReminderActionsPickerPreview() =
 @Preview
 @Composable
 private fun ReminderActionsSetPreview() =
-    PreviewHost(ReminderUiState(leadTimeOptions = previewOptions, reminderTimeLabel = "Sat 16 May, 07:00"))
+    PreviewHost(ReminderUiState(leadTimeOptions = previewOptions, reminderTime = LocalDateTime(2026, 5, 16, 7, 0)))
 
 @Preview
 @Composable

@@ -90,8 +90,9 @@ internal fun DetailsCard(details: ClassDetailsUi) {
                 .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        DetailRow(stringResource(Res.string.class_details_date), details.date)
-        DetailRow(stringResource(Res.string.class_details_time), details.timeRange)
+        val format = VActiveTheme.dateFormat
+        DetailRow(stringResource(Res.string.class_details_date), format.spokenDate(details.date))
+        DetailRow(stringResource(Res.string.class_details_time), format.timeRange(details.startsAt, details.endsAt))
         DetailRow(stringResource(Res.string.class_details_availability), availability)
     }
 }

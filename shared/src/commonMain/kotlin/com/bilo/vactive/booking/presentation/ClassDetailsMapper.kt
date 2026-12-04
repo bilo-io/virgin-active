@@ -4,8 +4,6 @@ import com.bilo.vactive.reminder.domain.ReminderRequest
 import com.bilo.vactive.timetable.domain.ClassSession
 import com.bilo.vactive.timetable.domain.ClassStatus
 import com.bilo.vactive.timetable.domain.UserBookingStatus
-import com.bilo.vactive.timetable.presentation.spokenDate
-import com.bilo.vactive.timetable.presentation.timeRange
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -23,8 +21,9 @@ internal fun ClassSession.toUi(
         title = title,
         trainer = trainer,
         type = type,
-        date = startsAt.date.spokenDate(),
-        timeRange = timeRange(startsAt, endsAt),
+        date = startsAt.date,
+        startsAt = startsAt.time,
+        endsAt = endsAt?.time,
         spots = spots,
         available = available.coerceAtLeast(0),
         waitlistCount = waitlistCount,

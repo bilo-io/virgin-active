@@ -72,6 +72,13 @@ class HomeScreenshotTest : ScreenshotTest() {
         capture()
     }
 
+    /** The server ended the session: no "Try again", the app is already routing to the login screen. */
+    @Test
+    fun errorSessionExpired() {
+        show(HomeUiState.Error(DomainError.SessionExpired))
+        capture()
+    }
+
     @Test
     fun blockGreeting() {
         show(content(avid<HomeBlock.Greeting>()))

@@ -3,13 +3,15 @@ package com.bilo.vactive.timetable.presentation
 import androidx.compose.runtime.Immutable
 import com.bilo.vactive.timetable.domain.ClassType
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /** Everything the timetable screen renders. Built only by [TimetableViewModel]. */
 @Immutable
 data class TimetableUiState(
     val phase: Phase = Phase.Loading,
     val clubName: String? = null,
-    val chips: List<DayChip> = emptyList(),
+    /** `All`, then one per day of the week the API returned. */
+    val chips: List<DayFilter> = emptyList(),
     val selected: DayFilter = DayFilter.All,
     /** The day sections for [selected]. A single-day filter always has exactly one section, even if empty. */
     val sections: List<DaySection> = emptyList(),
@@ -31,19 +33,9 @@ sealed interface DayFilter {
     ) : DayFilter
 }
 
-/** One filter chip. [label] is the short weekday ("Mon") from the API's date; [description] is for screen readers. */
-@Immutable
-data class DayChip(
-    val filter: DayFilter,
-    val label: String,
-    val description: String,
-)
-
 @Immutable
 data class DaySection(
     val date: LocalDate,
-    /** "Thu, May 14". */
-    val header: String,
     val classes: List<ClassRowUi>,
 )
 
@@ -54,8 +46,9 @@ data class ClassRowUi(
     val title: String,
     val trainer: String,
     val type: ClassType,
-    /** Venue-local, as the API sent it: "6:00 AM – 6:45 AM". */
-    val timeRange: String,
+    /** Venue-local, as the API sent it. [endsAt] is null when the API sent no end. */
+    val startsAt: LocalTime,
+    val endsAt: LocalTime?,
     val availability: Availability,
     /** Started already: greyed out, not openable for booking. */
     val isPast: Boolean,

@@ -22,5 +22,8 @@ sealed interface HomeUiState {
 
     data class Error(
         val error: DomainError,
-    ) : HomeUiState
+    ) : HomeUiState {
+        /** A session the server ended can't be retried; the app is already on its way to the login screen. */
+        val canRetry: Boolean get() = error != DomainError.SessionExpired
+    }
 }

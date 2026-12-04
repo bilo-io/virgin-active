@@ -7,6 +7,7 @@ import com.bilo.vactive.auth.domain.User
 import com.bilo.vactive.core.domain.AppResult
 import com.bilo.vactive.core.domain.DomainError
 import com.bilo.vactive.testing.AuthFixtures
+import com.bilo.vactive.testing.DateFixtures
 import com.bilo.vactive.testing.FakeAuthRepository
 import com.bilo.vactive.testing.FakeTimetableRepository
 import com.bilo.vactive.testing.FixedClock
@@ -36,6 +37,8 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimetableViewModelTest {
+    private val format = DateFixtures.format
+
     private val clock = FixedClock()
     private val repository = FakeTimetableRepository()
 
@@ -64,9 +67,11 @@ class TimetableViewModelTest {
         assertEquals("club_sea_point", repository.calls.single().first)
         assertEquals(TimetableUiState.Phase.Content, state.phase)
         assertEquals("Virgin Active Sea Point", state.clubName)
-        assertEquals(listOf("All", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), state.chips.map { it.label })
+        val days = state.chips.filterIsInstance<DayFilter.Day>()
+        assertEquals(DayFilter.All, state.chips.first())
+        assertEquals(listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), days.map { format.shortWeekday(it.date) })
         assertEquals(DayFilter.Day(friday), state.selected)
-        assertEquals(listOf("Fri, May 15"), state.sections.map { it.header })
+        assertEquals(listOf("Fri, May 15"), state.sections.map { format.sectionHeader(it.date) })
     }
 
     @Test
@@ -108,7 +113,7 @@ class TimetableViewModelTest {
             state.sections
                 .single()
                 .classes
-                .map { it.timeRange }
+                .map { format.timeRange(it.startsAt, it.endsAt) }
         assertEquals(listOf("6:30 AM – 7:00 AM", "5:00 PM – 6:00 PM"), ranges)
     }
 
@@ -219,7 +224,10 @@ class TimetableViewModelTest {
             vm.state.value.sections
                 .single()
                 .classes
-        assertEquals(listOf("7:00 AM – 8:00 AM", "5:30 PM – 6:15 PM"), rows.map { it.timeRange })
+        assertEquals(
+            listOf("7:00 AM – 8:00 AM", "5:30 PM – 6:15 PM"),
+            rows.map { format.timeRange(it.startsAt, it.endsAt) },
+        )
         assertEquals("club_sea_point", rows.first().clubId)
     }
 
@@ -420,14 +428,4 @@ class TimetableViewModelTest {
                 assertEquals(DayFilter.All, awaitItem().selected)
             }
         }
-
-    @Test
-    fun `time formatting handles midnight, noon and padding`() {
-        val t = { h: Int, m: Int -> LocalTime(h, m) }
-        assertEquals("12:05 AM", t(0, 5).clock12())
-        assertEquals("12:00 PM", t(12, 0).clock12())
-        assertEquals("1:30 PM", t(13, 30).clock12())
-        assertEquals("Thu, May 14", LocalDate(2026, 5, 14).sectionHeader())
-        assertEquals("Thursday 14 May", LocalDate(2026, 5, 14).spokenDate())
-    }
 }
