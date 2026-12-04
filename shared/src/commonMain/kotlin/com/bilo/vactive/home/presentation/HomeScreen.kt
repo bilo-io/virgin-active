@@ -12,11 +12,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -30,6 +33,8 @@ import com.bilo.vactive.home.domain.HomeBlock
 import com.bilo.vactive.resources.Res
 import com.bilo.vactive.resources.home_error_title
 import com.bilo.vactive.resources.home_retry
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -42,13 +47,18 @@ fun HomeRoute(
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
     // Fires on first display and again when returning from a pushed screen (e.g. class details).
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenVisible() }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is HomeEffect.OpenClass -> onOpenClass(effect.clubId, effect.classId)
+
                 is HomeEffect.OpenTimetable -> onOpenTimetable(effect.clubId)
+
+                // Its own coroutine: a snackbar on screen must not hold up a tap's navigation behind it.
+                is HomeEffect.RefreshFailed -> launch { snackbar.showSnackbar(getString(effect.error.messageRes())) }
             }
         }
     }
@@ -58,11 +68,27 @@ fun HomeRoute(
         onRefresh = viewModel::refresh,
         onRetry = viewModel::retry,
         modifier = modifier,
+        snackbarHostState = snackbar,
     )
 }
 
 @Composable
 fun HomeScreen(
+    state: HomeUiState,
+    onAction: (HomeAction?) -> Unit,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+) {
+    Box(modifier.fillMaxSize()) {
+        HomeBody(state, onAction, onRefresh, onRetry)
+        SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun HomeBody(
     state: HomeUiState,
     onAction: (HomeAction?) -> Unit,
     onRefresh: () -> Unit,
@@ -146,6 +172,6 @@ private fun ErrorContent(
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onRetry) { Text(stringResource(Res.string.home_retry)) }
+        if (state.canRetry) Button(onClick = onRetry) { Text(stringResource(Res.string.home_retry)) }
     }
 }
