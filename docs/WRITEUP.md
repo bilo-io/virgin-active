@@ -1,6 +1,9 @@
 # Write-up · Virgin Active KMP client
 
-<!-- TODO(owner): a two- or three-sentence personal intro: who you are, what you set out to show with this submission. -->
+I used this take-home to show how I'd build a production-shaped mobile client today: understand the API and its
+traps first, write the spec, then let AI agents do most of the typing while I own the decisions and the review.
+About six hours of my own time went into steering, reviewing and checking; the depth is in auth, resilience and
+tests rather than in extra screens.
 
 A Kotlin Multiplatform client for the Virgin Active mock API. Android and iOS share networking, data, business
 logic **and UI** (Compose Multiplatform). All five features from the brief are built (login, the server-driven
@@ -112,7 +115,6 @@ from `iosApp/Configuration/Config.xcconfig`.
 Keychain token store, `UNUserNotificationCenter` reminders and EventKit calendar code. Xcode wasn't installed on
 the machine I built on, so the framework was **never linked and the app never run on iOS**. The CI iOS job is
 manual-only until that has been done once.
-<!-- TODO(owner): update if you get the iOS build running in Xcode before submitting. -->
 
 ### Tests
 
@@ -241,8 +243,6 @@ user. This is where most of the depth went.
 ---
 
 ## 3. Highlights (things I think are cool)
-
-<!-- TODO(owner): reorder or trim to the ones you'd actually want to talk about in the interview. -->
 
 - **Idempotent booking from a lost response.** Retrying a non-idempotent `POST` is usually avoided. Here the API
   gives enough signal (`409 AlreadyBooked` only ever means "you already have it") to retry safely and treat that
@@ -427,7 +427,9 @@ blank frame. Here is how it was solved:
 
 ## 7. Process
 
-<!-- TODO(owner): add your own framing: why you worked this way. -->
+The brief rewards depth, and an unfamiliar API with injected failures is where client bugs hide. So I spent the
+first hour understanding the package and the API before any code, then wrote one spec that every agent built
+against, and kept my own time for decisions and review rather than typing.
 
 1. **Security scan first.** The package was an unsigned launcher, a bundled JRE and a 42 MB JAR, and the readme
    says to bypass Gatekeeper. Before running anything I checked it for malware and for prompt injection aimed at
@@ -451,8 +453,6 @@ blank frame. Here is how it was solved:
 
 ## 8. AI usage
 
-<!-- TODO(owner): this is a draft from the build log. Rewrite in your own words; keep it to three bullets if you prefer the brief's format. -->
-
 - **Where I used it.** Substantively, throughout, with Claude Code. I used it for the security scan of the
   package, for probing the API and drafting [2-API.md](2-API.md), and for turning the brief into the spec. For
   the build I ran it as an orchestrated fleet: one agent per task in its own worktree and branch, each opening a
@@ -466,9 +466,19 @@ blank frame. Here is how it was solved:
     during its exit transition, and a permission request that could hang forever.
   - Rejected or overrode: Ktor's built-in bearer `Auth` (couldn't refresh proactively) in favour of a small
     plugin; `EncryptedSharedPreferences` (deprecated) in favour of Tink + Keystore; detekt 2.0 (alpha); an
-    automated "Configure Renovate" PR I closed. Merging was gated on a human decision: agents could open drafts
-    but not mark them ready.
-<!-- TODO(owner): add a bullet with one or two concrete places where you changed or threw away what the AI produced. -->
+    automated "Configure Renovate" PR I closed. Merging needed my go-ahead: worker agents opened drafts, and
+    a PR was readied and merged only after its self-review findings were fixed and the local gate was green.
+- **Concrete places I changed or threw away what it produced.**
+  - An agent made a flaky screenshot pass by adding a 0.1 % `changeThreshold`. I rejected that, had the cause
+    found (Robolectric's asynchronous capture on API 37, §5), and made "no thresholds" a written rule. The real fix
+    then showed that another agent had committed a *blank* Home loading baseline.
+  - The rate limit in [2-API.md](2-API.md) was first written from the vendor readme as 60 requests per second. When
+    the on-device tests hit `429`s at 2–3 per second, I had it measured instead of retried around: a 60-request
+    burst refilling at about one per second. The docs were corrected.
+  - The end-to-end agent probed the API with `curl` logins while I was recording on the same emulator, which
+    revoked the app's session (a login revokes that user's previous refresh token). I stopped it. Its tests now
+    undo bookings through the UI and log in directly only to clean up after a failed test, when the revoked
+    session no longer matters.
 - **What I'd do differently with more time.** Give the fleet a shared test-isolation harness from day one: the
   screenshot flakiness came from parallel agents each adding Koin test setups that leaked between tests, and it
   only showed up when several Gradle builds ran at once. I'd also verify on iOS before parallelising, and keep
@@ -478,7 +488,8 @@ blank frame. Here is how it was solved:
 
 ## 9. Time spent
 
-<!-- TODO(owner): state the real total time spent (the brief asks for it), and split it if you like: research/spec vs build vs write-up. -->
+**About 6 hours of my own active time**: steering the agents, reviewing the code and the PRs, and checking the app.
+The timeline below is wall-clock and is longer, because agents ran builds and tests in between.
 
 Timeline (SAST), from the build log:
 
@@ -493,7 +504,7 @@ Timeline (SAST), from the build log:
 | ~13:10 | #8 booking reviewed; #7 home reviewed; both wait on the screenshot-flakiness fix (T8) |
 | ~13:12 | Write-up and Maestro flows started |
 | Thu 3 Dec | Screenshot determinism fix (#10) proven 10/10 and merged; #7 home and #8 booking merged on top; on-device end-to-end tests; chaos-on QA; screenshots and GIFs |
-| <!-- TODO(owner) --> | Submission |
+| Fri 4 Dec | Polish pass (#12, #13): dates from resources, Home/Login/Reminder edge cases, fresh-clone check; submitted |
 
 The brief suggests 3–4 hours. The engineering manager confirmed that's a guideline, so I gave myself a window
 of Sat 28 Nov 09:30 → Mon 30 Nov 09:30 SAST and say here what I actually spent. The Thu 3 Dec work (the
