@@ -46,6 +46,9 @@ cd vactive-mock-api-macos-arm64
 CHAOS_FAILURE_RATE=0 CHAOS_LATENCY_RATE=0 ./jre/Contents/Home/bin/java -jar vactive-mock-api.jar -p 8080 -host=127.0.0.1
 ```
 
+If the bundled JRE hangs on start (it did on my Mac: even `java -version` never returned), run the same JAR with
+any JDK 21, e.g. `$JAVA_HOME/bin/java -jar vactive-mock-api.jar -p 8080 -host=127.0.0.1`.
+
 Test users: `avid.runner@virginactive.mock` and `competitive.swimmer@virginactive.mock`
 (passwords in [docs/2-API.md](docs/2-API.md)).
 
@@ -62,7 +65,7 @@ Cleartext HTTP is allowed only for `10.0.2.2`, `localhost` and `127.0.0.1` on An
 
 ## Test and lint
 
-Everything except the Maestro flows runs headless (no emulator or simulator).
+Everything except `e2eCheck` and the Maestro flows runs headless (no emulator or simulator).
 
 | Command | What it does |
 |---|---|
@@ -73,6 +76,7 @@ Everything except the Maestro flows runs headless (no emulator or simulator).
 | `./gradlew :shared:compareRoborazziAndroidHostTest` | Write comparison images without failing |
 | `./gradlew spotlessApply` | Format Kotlin and Gradle files (ktlint) |
 | `./gradlew detekt` | Static analysis, including Compose rules |
+| `./gradlew e2eCheck` | 14 on-device journeys against the live mock; needs a running emulator and the mock ([docs/E2E.md](docs/E2E.md)) |
 | `maestro test .maestro/` | End-to-end flows on an emulator against the live mock ([`.maestro/README.md`](.maestro/README.md)) |
 
 `./gradlew check` also exists but includes iOS test tasks, which need Xcode; prefer `ciCheck`.
