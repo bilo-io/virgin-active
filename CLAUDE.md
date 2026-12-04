@@ -22,6 +22,8 @@ Versions live only in `gradle/libs.versions.toml`. Don't hard-code a version in 
 | `core.di` | `initKoin`, `appModules()`; add each feature's Koin module to `appModules` |
 | `core.network` | Ktor client, auth/refresh, retry, error mapping (T1) |
 | `core.ui.theme` | `VActiveTheme`, colours, `VActiveTheme.statusColors` |
+| `core.ui.format` | `VenueDateFormat` (dates and times from string resources), reached as `VActiveTheme.dateFormat` |
+| `core.ui.skeleton` | `Skeleton` + `Bone`: shimmer placeholders for a screen's first load (not for in-progress actions) |
 | `core.util` | Small cross-feature helpers |
 | `auth`, `home`, `timetable`, `booking`, `reminder` | One feature each |
 

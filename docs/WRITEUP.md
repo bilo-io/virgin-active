@@ -504,7 +504,7 @@ Timeline (SAST), from the build log:
 | ~13:10 | #8 booking reviewed; #7 home reviewed; both wait on the screenshot-flakiness fix (T8) |
 | ~13:12 | Write-up and Maestro flows started |
 | Thu 3 Dec | Screenshot determinism fix (#10) proven 10/10 and merged; #7 home and #8 booking merged on top; on-device end-to-end tests; chaos-on QA; screenshots and GIFs |
-| Fri 4 Dec | Polish pass (#12, #13): dates from resources, Home/Login/Reminder edge cases, fresh-clone check; submitted |
+| Fri 4 Dec | Polish pass (#12, #13): dates from resources, Home/Login/Reminder edge cases, fresh-clone check. Shimmer loading skeletons and re-recorded GIFs (#15); submitted |
 
 The brief suggests 3–4 hours. The engineering manager confirmed that's a guideline, so I gave myself a window
 of Sat 28 Nov 09:30 → Mon 30 Nov 09:30 SAST and say here what I actually spent. The Thu 3 Dec work (the
