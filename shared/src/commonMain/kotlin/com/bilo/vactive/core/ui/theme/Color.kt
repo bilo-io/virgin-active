@@ -18,3 +18,7 @@ internal val SuccessContainer = Color(0xFFDDF6E8)
 internal val OnSuccessContainer = Color(0xFF0B5A33)
 internal val WarningContainer = Color(0xFFFFF4D6)
 internal val OnWarningContainer = Color(0xFF6B4A00)
+
+// Loading skeletons: a grey a step darker than PaperMuted, with a near-white sweep.
+internal val SkeletonBase = Color(0xFFE6E6EA)
+internal val SkeletonHighlight = Color(0xFFF7F7F9)

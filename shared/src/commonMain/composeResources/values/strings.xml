@@ -25,6 +25,7 @@
     <string name="tab_classes">Classes</string>
     <string name="home_view_all">View all</string>
     <string name="home_club_hours_today">Open today %1$s</string>
+    <string name="home_loading">Loading your home screen</string>
     <string name="home_error_title">Something went wrong</string>
     <string name="home_error_network">No connection. Check your internet and try again.</string>
     <string name="home_error_timeout">The request timed out. Try again.</string>
