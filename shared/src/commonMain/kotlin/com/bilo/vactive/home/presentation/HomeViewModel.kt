@@ -9,6 +9,7 @@ import com.bilo.vactive.home.domain.HomeRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +21,7 @@ import kotlin.time.Clock
  * Loads the server-driven manifest. There is no `init` load: the route calls [onScreenVisible] on every
  * `ON_RESUME`, so the first call loads (with a spinner) and later ones (returning from a class) refresh silently.
  * A failed refresh keeps the stale content rather than replacing it with an error; a pull-to-refresh also reports it
- * as [HomeEffect.RefreshFailed]. A session the server ended always replaces the content with the error.
+ * on [refreshFailures]. A session the server ended always replaces the content with the error.
  */
 class HomeViewModel(
     private val repository: HomeRepository,
@@ -31,6 +32,13 @@ class HomeViewModel(
 
     private val _effects = Channel<HomeEffect>(Channel.BUFFERED)
     val effects: Flow<HomeEffect> = _effects.receiveAsFlow()
+
+    /**
+     * Pull-to-refresh failures, for a snackbar worded like the error screen. Not replayed and not buffered without a
+     * collector: a failure nobody saw (the user had already left the screen) is dropped, not shown on return.
+     */
+    private val _refreshFailures = MutableSharedFlow<DomainError>(extraBufferCapacity = 1)
+    val refreshFailures: Flow<DomainError> = _refreshFailures
 
     private var loadJob: Job? = null
 
@@ -83,7 +91,7 @@ class HomeViewModel(
         // Stale tiles are fine to keep for a passing failure, not for a session that has ended.
         if (current is HomeUiState.Content && error != DomainError.SessionExpired) {
             _state.value = current.copy(isRefreshing = false)
-            if (report) _effects.trySend(HomeEffect.RefreshFailed(error))
+            if (report) _refreshFailures.tryEmit(error)
         } else {
             _state.value = HomeUiState.Error(error)
         }

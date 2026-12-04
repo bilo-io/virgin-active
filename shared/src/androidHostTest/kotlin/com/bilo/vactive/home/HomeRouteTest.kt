@@ -38,6 +38,7 @@ class HomeRouteTest {
     private val repository = FakeHomeRepository()
     private val openedClasses = mutableListOf<Pair<String, String>>()
     private val openedTimetables = mutableListOf<String>()
+    private val viewModel = HomeViewModel(repository, FixedClock())
 
     private fun show() {
         composeRule.setContent {
@@ -45,7 +46,7 @@ class HomeRouteTest {
                 HomeRoute(
                     onOpenClass = { club, cls -> openedClasses += club to cls },
                     onOpenTimetable = { openedTimetables += it },
-                    viewModel = HomeViewModel(repository, FixedClock()),
+                    viewModel = viewModel,
                 )
             }
         }
@@ -57,6 +58,16 @@ class HomeRouteTest {
         show()
         composeRule.onNodeWithText("Good morning, Avid").assertExists()
         assertEquals(1, repository.calls)
+    }
+
+    @Test
+    fun aFailedPullToRefreshKeepsTheContentAndShowsWhy() {
+        show()
+        repository.result = AppResult.Failure(DomainError.Timeout)
+        viewModel.refresh()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("The request timed out. Try again.").assertExists()
+        composeRule.onNodeWithText("Good morning, Avid").assertExists()
     }
 
     @Test

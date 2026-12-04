@@ -25,7 +25,7 @@ quirks.
 | 🛡️ **Resilience** | Backoff with jitter and `Retry-After`; one `X-Request-ID` across retries; a `409` after a retry counts as success. With 30 % injected `500`s the user sees no errors (§0, §2) |
 | 🔐 **Auth** | Refresh before expiry and after a `401`, single-flight (a test fires 5 parallel `401`s and gets one refresh), sign-out when refresh fails, tokens encrypted with a Keystore key (§2) |
 | 🧩 **Server-driven Home** | A manifest decoder that can't throw: unknown or broken blocks are skipped, never crash the screen (§3) |
-| 🧪 **Tests** | 191 unit · 25 UI · 58 pixel-exact screenshots · 14 on-device journeys. The screenshot flakes were fixed at the root cause, not with thresholds (§5) |
+| 🧪 **Tests** | 192 unit · 26 UI · 58 pixel-exact screenshots · 14 on-device journeys. The screenshot flakes were fixed at the root cause, not with thresholds (§5) |
 | 🔍 **API findings** | The documented rate limit was wrong by a factor of 60, found and measured; plus the spec gaps the client guards against (§4) |
 | ⚖️ **Honest gaps** | What's missing and what I'd do next, in order (§6) |
 
@@ -312,19 +312,19 @@ screenshot, and real journeys run on a device against the live API.
                  ╱─────╲
                 ╱       ╲  Screenshots (Roborazzi)          58 pixel-exact baselines, both users, every state
                ╱─────────╲
-              ╱           ╲ Compose UI behaviour            25 tests on Robolectric, JVM only
+              ╱           ╲ Compose UI behaviour            26 tests on Robolectric, JVM only
              ╱─────────────╲
-            ╱               ╲ Unit (commonTest)             191 tests: network, auth, parsing, ViewModels
+            ╱               ╲ Unit (commonTest)             192 tests: network, auth, parsing, ViewModels
            ╱─────────────────╲
-                    ▼  fast, headless, every commit (ciCheck: 274 shared + 1 app test, ~30 s warm)
+                    ▼  fast, headless, every commit (ciCheck: 276 shared + 1 app test, ~30 s warm)
 ```
 
 📊 Counted from `@Test` annotations and committed PNGs on `main`:
 
 | Layer | Tool | Tests | What it covers |
 |---|---|---|---|
-| Unit (`commonTest`) | `kotlin.test`, coroutines-test, Turbine, Ktor `MockEngine`, koin-test | 191 | Manifest parsing (unknown and broken blocks); auth (refresh, single-flight, rotation, restore); retry, backoff and `Retry-After`; error mapping for every observed `error`; booking 409-after-retry; timetable sorting; the 12-hour boundary; reminder scheduling; every ViewModel's state transitions (Class Details alone has 37) |
-| Compose UI behaviour (`androidHostTest`) | `createComposeRule` + `KoinIsolationRule` on Robolectric | 25 | Buttons enabling and disabling; IME submit; the login error announced to screen readers; the shipped day and month names; navigation callbacks (including Home "View all" → Classes for that club); session routing (expired → login, sign out); the booking flow on a two-screen nav graph; cancel dialogs |
+| Unit (`commonTest`) | `kotlin.test`, coroutines-test, Turbine, Ktor `MockEngine`, koin-test | 192 | Manifest parsing (unknown and broken blocks); auth (refresh, single-flight, rotation, restore); retry, backoff and `Retry-After`; error mapping for every observed `error`; booking 409-after-retry; timetable sorting; the 12-hour boundary; reminder scheduling; every ViewModel's state transitions (Class Details alone has 37) |
+| Compose UI behaviour (`androidHostTest`) | `createComposeRule` + `KoinIsolationRule` on Robolectric | 26 | Buttons enabling and disabling; IME submit; a failed pull-to-refresh snackbar; the login error announced to screen readers; the shipped day and month names; navigation callbacks (including Home "View all" → Classes for that club); session routing (expired → login, sign out); the booking flow on a two-screen nav graph; cancel dialogs |
 | Screenshots (`androidHostTest`) | Roborazzi on Robolectric, `ScreenshotTest` base | 58 baselines | Every screen in its loading, content, empty and error states, for both test users where the data differs, plus dialogs and banners |
 | Live smoke (opt-in) | real HTTP against the mock | 1 | Login, `/me`, manifest, timetable sorting and refresh |
 | On-device end to end | androidx.test + Compose UI test on an emulator, `./gradlew e2eCheck` | 14 | The real `MainActivity`, Koin graph, Ktor client and Keystore token store against the live mock. F1: wrong password, login, session restored after restart, sign out. F2: both users' homes, View all. F5: week, day filter, past classes disabled. F3: book → confirm → "Booked" on the timetable → cancel; the 12-hour warning (skipped when no class starts within 12 h); waitlist join → leave. F4: reminder set, then removed by cancelling. Every booking is cancelled in cleanup, and a failing test saves a device screenshot ([E2E.md](E2E.md)) |
@@ -401,7 +401,7 @@ blank frame. Here is how it was solved:
 | CI | GitHub Actions fails with `startup_failure` on every private repo on this account (an account/billing block, not the workflow: `actionlint` passes). The workflow is ready; every PR was merged on a local `./gradlew ciCheck` gate instead |
 | Timetable | The club name shows only for the home club (the API has no club lookup) |
 | Booking | The waitlist position is known only right after joining; reopening the class shows the waitlist count, because the timetable doesn't carry the position |
-| Home | `now` isn't re-evaluated while the screen stays open, so a tile that starts meanwhile greys out only on the next refresh |
+| Home | Only a pull-to-refresh failure is reported; a failed refresh on returning to the screen keeps the stale tiles quietly. `now` isn't re-evaluated while the screen stays open, so a tile that starts meanwhile greys out only on the next refresh |
 | Login | No screenshot of the top bar / sign-out menu; disabled fields drop focus; duplicated auth test fakes; `AuthRepositoryImpl.login` can throw if the secure-storage write fails |
 | Dates | Names come from string resources, but the order of day and month is still English. A real locale pass would use per-locale patterns |
 | Tests | Screenshot tests run on API 36 while the app compiles against 37: the price of a synchronous capture (see §5). Revisit when Robolectric's API 37 capture path is synchronous |

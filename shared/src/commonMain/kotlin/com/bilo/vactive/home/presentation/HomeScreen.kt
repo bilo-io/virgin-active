@@ -54,12 +54,15 @@ fun HomeRoute(
         viewModel.effects.collect { effect ->
             when (effect) {
                 is HomeEffect.OpenClass -> onOpenClass(effect.clubId, effect.classId)
-
                 is HomeEffect.OpenTimetable -> onOpenTimetable(effect.clubId)
-
-                // Its own coroutine: a snackbar on screen must not hold up a tap's navigation behind it.
-                is HomeEffect.RefreshFailed -> launch { snackbar.showSnackbar(getString(effect.error.messageRes())) }
             }
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.refreshFailures.collect { error ->
+            // The newest failure replaces one still showing, so repeated pulls don't queue a backlog.
+            snackbar.currentSnackbarData?.dismiss()
+            launch { snackbar.showSnackbar(getString(error.messageRes())) }
         }
     }
     HomeScreen(

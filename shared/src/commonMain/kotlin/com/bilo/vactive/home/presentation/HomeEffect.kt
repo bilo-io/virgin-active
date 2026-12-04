@@ -1,8 +1,6 @@
 package com.bilo.vactive.home.presentation
 
-import com.bilo.vactive.core.domain.DomainError
-
-/** One-off events: navigation requests the route turns into callbacks, and a failed pull-to-refresh to report. */
+/** One-off navigation requests the route turns into callbacks. */
 sealed interface HomeEffect {
     data class OpenClass(
         val clubId: String,
@@ -11,10 +9,5 @@ sealed interface HomeEffect {
 
     data class OpenTimetable(
         val clubId: String,
-    ) : HomeEffect
-
-    /** A pull-to-refresh failed: the old content stays and a snackbar says why, worded like the error screen. */
-    data class RefreshFailed(
-        val error: DomainError,
     ) : HomeEffect
 }

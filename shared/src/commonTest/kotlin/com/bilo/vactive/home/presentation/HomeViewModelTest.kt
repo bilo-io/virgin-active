@@ -114,9 +114,9 @@ class HomeViewModelTest {
             vm.onScreenVisible()
             val before = vm.state.value
             repository.result = AppResult.Failure(DomainError.Timeout)
-            vm.effects.test {
+            vm.refreshFailures.test {
                 vm.refresh()
-                assertEquals(HomeEffect.RefreshFailed(DomainError.Timeout), awaitItem())
+                assertEquals(DomainError.Timeout, awaitItem())
             }
             assertEquals(before, vm.state.value)
         }
@@ -128,7 +128,7 @@ class HomeViewModelTest {
             vm.onScreenVisible()
             val before = vm.state.value
             repository.result = AppResult.Failure(DomainError.Timeout)
-            vm.effects.test {
+            vm.refreshFailures.test {
                 vm.onScreenVisible()
                 expectNoEvents()
             }
