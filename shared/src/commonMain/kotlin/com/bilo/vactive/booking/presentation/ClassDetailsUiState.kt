@@ -3,6 +3,8 @@ package com.bilo.vactive.booking.presentation
 import androidx.compose.runtime.Immutable
 import com.bilo.vactive.reminder.domain.ReminderRequest
 import com.bilo.vactive.timetable.domain.ClassType
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /** Everything the class details screen renders. Built only by [ClassDetailsViewModel]. */
 @Immutable
@@ -39,10 +41,10 @@ data class ClassDetailsUi(
     val title: String,
     val trainer: String,
     val type: ClassType,
-    /** "Friday 15 May". */
-    val date: String,
-    /** "5:30 PM – 6:15 PM". */
-    val timeRange: String,
+    val date: LocalDate,
+    val startsAt: LocalTime,
+    /** Null when the API sent no end time. */
+    val endsAt: LocalTime?,
     val spots: Int,
     val available: Int,
     val waitlistCount: Int,

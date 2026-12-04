@@ -81,7 +81,7 @@ internal fun ClassRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = row.timeRange,
+                    text = VActiveTheme.dateFormat.timeRange(row.startsAt, row.endsAt),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (!row.isOpenable) contentColor else MaterialTheme.colorScheme.primary,
                 )

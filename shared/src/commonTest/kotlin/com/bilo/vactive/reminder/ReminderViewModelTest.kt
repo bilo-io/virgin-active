@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDateTime
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -51,7 +52,7 @@ class ReminderViewModelTest {
     fun startsIdleWithAllLeadTimesEnabled() =
         runTest {
             val state = viewModel().state.value
-            assertNull(state.reminderTimeLabel)
+            assertNull(state.reminderTime)
             assertFalse(state.pickerOpen)
             assertEquals(LeadTime.Default, state.selectedLeadTime)
             assertTrue(state.leadTimeOptions.all { it.enabled })
@@ -65,7 +66,7 @@ class ReminderViewModelTest {
             assertTrue(vm.state.value.pickerOpen)
             vm.onConfirmReminder()
             // 1 h before 08:00 in Cape Town, not 05:00Z.
-            assertEquals("Sat 16 May, 07:00", vm.state.value.reminderTimeLabel)
+            assertEquals(LocalDateTime(2026, 5, 16, 7, 0), vm.state.value.reminderTime)
             assertFalse(vm.state.value.pickerOpen)
             assertEquals(1, scheduler.pending.size)
         }
@@ -76,7 +77,7 @@ class ReminderViewModelTest {
             val vm = viewModel()
             vm.onConfirmReminder()
             vm.onRemoveReminder()
-            assertNull(vm.state.value.reminderTimeLabel)
+            assertNull(vm.state.value.reminderTime)
             assertTrue(scheduler.pending.isEmpty())
         }
 

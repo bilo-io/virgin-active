@@ -13,6 +13,7 @@ import com.bilo.vactive.reminder.presentation.LeadTimeOption
 import com.bilo.vactive.reminder.presentation.PermissionPrompt
 import com.bilo.vactive.reminder.presentation.ReminderError
 import com.bilo.vactive.reminder.presentation.ReminderUiState
+import kotlinx.datetime.LocalDateTime
 import kotlin.time.Instant
 
 /** Classes shaped like docs/2-API.md section 5: venue offset in `startsAt`, IANA `timezone`. */
@@ -99,7 +100,7 @@ object ReminderUiStates {
     /** Day-before is gone: the class is less than a day away. */
     val pickerWithPastOption =
         pickerOpen.copy(leadTimeOptions = options.map { it.copy(enabled = it.leadTime != LeadTime.Day1) })
-    val reminderSet = idle.copy(reminderTimeLabel = "Sat 16 May, 07:00")
+    val reminderSet = idle.copy(reminderTime = LocalDateTime(2026, 5, 16, 7, 0))
     val rationale = idle.copy(permissionPrompt = PermissionPrompt.Rationale)
     val permissionDenied = idle.copy(permissionPrompt = PermissionPrompt.Denied)
     val calendarOpened = idle.copy(calendarFeedback = CalendarFeedback.Opened)

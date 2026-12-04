@@ -36,12 +36,11 @@ internal fun LoadedTimetable.toUiState(
         phase = TimetableUiState.Phase.Content,
         clubName = clubName,
         chips =
-            listOf(DayChip(DayFilter.All, "All", "All days")) +
-                days.map { DayChip(DayFilter.Day(it.date), it.date.shortWeekday(), it.date.spokenDate()) },
+            listOf(DayFilter.All) + days.map { DayFilter.Day(it.date) },
         selected = filter,
         sections =
             shown.map { day ->
-                DaySection(day.date, day.date.sectionHeader(), day.classes.map { it.toRow(now) })
+                DaySection(day.date, day.classes.map { it.toRow(now) })
             },
         error = null,
     )
@@ -54,7 +53,8 @@ internal fun ClassSession.toRow(now: Instant) =
         title = title,
         trainer = trainer,
         type = type,
-        timeRange = timeRange(startsAt, endsAt),
+        startsAt = startsAt.time,
+        endsAt = endsAt?.time,
         availability = availability(),
         isPast = isPast(now),
     )
