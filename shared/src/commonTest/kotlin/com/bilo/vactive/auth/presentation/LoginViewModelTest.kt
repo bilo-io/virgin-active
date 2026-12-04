@@ -205,6 +205,23 @@ class LoginViewModelTest {
         }
 
     @Test
+    fun expiredNoticeStaysGoneAfterAFailedAttemptIsEdited() =
+        runTest {
+            auth.sessionState.value = SessionState.LoggedOut(expired = true)
+            auth.loginResult = AppResult.Failure(DomainError.InvalidCredentials)
+            viewModel.uiState.test {
+                assertTrue(awaitItem().sessionExpired)
+                fill()
+                viewModel.onSubmit()
+                // Editing a field clears the error; the old "expired" notice must not come back in its place.
+                viewModel.onPasswordChange("other")
+                val state = expectMostRecentItem()
+                assertEquals(null, state.error)
+                assertFalse(state.sessionExpired)
+            }
+        }
+
+    @Test
     fun stateDumpNeverContainsThePassword() {
         val dump = LoginUiState(username = "me", password = "hunter2-secret").toString()
         assertFalse("hunter2-secret" in dump)

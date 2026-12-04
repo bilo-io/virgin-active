@@ -29,7 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -210,7 +212,11 @@ private fun Notice(
         color = container,
         contentColor = content,
         shape = MaterialTheme.shapes.extraSmall,
-        modifier = Modifier.fillMaxWidth().testTag(tag),
+        // Announced when it appears, so a screen-reader user hears why sign-in failed without hunting for it.
+        modifier =
+            Modifier.fillMaxWidth().testTag(tag).semantics {
+                liveRegion = if (isError) LiveRegionMode.Assertive else LiveRegionMode.Polite
+            },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
