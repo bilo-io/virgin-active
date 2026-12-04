@@ -8,7 +8,7 @@ import com.bilo.vactive.reminder.domain.PermissionStatus
 import com.bilo.vactive.reminder.domain.ReminderRepository
 import com.bilo.vactive.reminder.domain.ReminderRequest
 import com.bilo.vactive.reminder.domain.ScheduleResult
-import com.bilo.vactive.reminder.presentation.formatVenueTime
+import com.bilo.vactive.reminder.presentation.venueLocalTime
 import com.bilo.vactive.testing.FakeCalendarGateway
 import com.bilo.vactive.testing.FakeNotificationPermissions
 import com.bilo.vactive.testing.FakeReminderScheduler
@@ -17,6 +17,7 @@ import com.bilo.vactive.testing.ReminderFixtures
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -202,11 +203,17 @@ class SettingsReminderRepositoryTest {
             val capeTownReminder = scheduled(repository.scheduleReminder(capeTown, LeadTime.Hour1))
             assertEquals("Africa/Johannesburg", capeTownReminder.timeZoneId)
             // 07:00 in Cape Town, even though the instant is 05:00Z.
-            assertEquals("Sat 16 May, 07:00", formatVenueTime(capeTownReminder.remindAt, capeTownReminder.timeZoneId))
+            assertEquals(
+                LocalDateTime(2026, 5, 16, 7, 0),
+                venueLocalTime(capeTownReminder.remindAt, capeTownReminder.timeZoneId),
+            )
 
             clock.now = Instant.parse("2026-11-23T10:00:00Z")
             val londonReminder = scheduled(repository.scheduleReminder(london, LeadTime.Hour1))
-            assertEquals("Mon 23 Nov, 17:30", formatVenueTime(londonReminder.remindAt, londonReminder.timeZoneId))
+            assertEquals(
+                LocalDateTime(2026, 11, 23, 17, 30),
+                venueLocalTime(londonReminder.remindAt, londonReminder.timeZoneId),
+            )
 
             repository.addToCalendar(capeTown)
             val sent: ReminderRequest = calendar.requests.single()

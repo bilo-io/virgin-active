@@ -21,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.reminder.domain.LeadTime
 import com.bilo.vactive.reminder.domain.ReminderRequest
 import com.bilo.vactive.resources.Res
@@ -59,6 +62,7 @@ fun ReminderRoute(
 ) {
     val viewModel = koinViewModel<ReminderViewModel>(key = request.classId, parameters = { parametersOf(request) })
     val state by viewModel.state.collectAsState()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
     ReminderActions(
         state = state,
         onSetReminder = viewModel::onSetReminderClick,
@@ -87,8 +91,11 @@ fun ReminderActions(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.reminderTimeLabel != null) {
-            ReminderSetRow(label = state.reminderTimeLabel, onRemove = onRemoveReminder)
+        if (state.reminderTime != null) {
+            ReminderSetRow(
+                label = VActiveTheme.dateFormat.shortDateTime(state.reminderTime, separator = ", "),
+                onRemove = onRemoveReminder,
+            )
         } else {
             Button(
                 onClick = onSetReminder,
@@ -200,7 +207,7 @@ private fun PermissionMessage(
 ) {
     when (prompt) {
         PermissionPrompt.None -> {
-            Unit
+            // Nothing to show.
         }
 
         PermissionPrompt.Rationale -> {
@@ -224,7 +231,7 @@ private fun CalendarMessage(
 ) {
     when (feedback) {
         CalendarFeedback.None -> {
-            Unit
+            // Nothing to show.
         }
 
         CalendarFeedback.Opened -> {

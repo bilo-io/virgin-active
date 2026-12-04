@@ -240,19 +240,11 @@ class ClassDetailsViewModel(
         error: DomainError,
         showSpinner: Boolean,
     ) {
-        when {
-            error is DomainError.NotFound -> {
-                showNotFound()
-            }
-
-            showSpinner || current == null -> {
-                _state.update { it.copy(phase = ClassDetailsUiState.Phase.Error, error = error.toDetailsError()) }
-            }
-
-            // A silent refresh failed: keep the content; the write it followed already reported its result.
-            else -> {
-                Unit
-            }
+        // A silent refresh that failed keeps the content: the write it followed already reported its result.
+        if (error is DomainError.NotFound) {
+            showNotFound()
+        } else if (showSpinner || current == null) {
+            _state.update { it.copy(phase = ClassDetailsUiState.Phase.Error, error = error.toDetailsError()) }
         }
     }
 

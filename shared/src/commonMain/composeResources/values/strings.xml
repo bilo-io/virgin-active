@@ -145,4 +145,22 @@
     <string name="reminder_error_past">That reminder time has already passed. Pick a shorter lead time.</string>
     <string name="reminder_error_schedule">We couldn't set the reminder. Please try again.</string>
     <string name="reminder_error_calendar">We couldn't add the class to your calendar. Please try again.</string>
+    <!-- Dates and times: VenueDateFormat. Weekdays start on Monday. -->
+    <string-array name="weekdays_short">
+        <item>Mon</item><item>Tue</item><item>Wed</item><item>Thu</item><item>Fri</item><item>Sat</item><item>Sun</item>
+    </string-array>
+    <string-array name="weekdays_long">
+        <item>Monday</item><item>Tuesday</item><item>Wednesday</item><item>Thursday</item><item>Friday</item>
+        <item>Saturday</item><item>Sunday</item>
+    </string-array>
+    <string-array name="months_short">
+        <item>Jan</item><item>Feb</item><item>Mar</item><item>Apr</item><item>May</item><item>Jun</item>
+        <item>Jul</item><item>Aug</item><item>Sep</item><item>Oct</item><item>Nov</item><item>Dec</item>
+    </string-array>
+    <string-array name="months_long">
+        <item>January</item><item>February</item><item>March</item><item>April</item><item>May</item><item>June</item>
+        <item>July</item><item>August</item><item>September</item><item>October</item><item>November</item><item>December</item>
+    </string-array>
+    <string name="time_am">AM</string>
+    <string name="time_pm">PM</string>
 </resources>

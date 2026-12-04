@@ -39,6 +39,9 @@ Compose resources (strings, drawables) live in `shared/src/commonMain/composeRes
   one-off effects as a `Channel`/`SharedFlow`. JetBrains lifecycle `ViewModel`, created with `koinViewModel()`.
 - **Composables are dumb:** a stateful `XRoute` reads the ViewModel and passes state + lambdas to a
   stateless `XScreen`. No business logic, formatting rules or API calls in composables.
+- **Text is resolved at the edge:** `UiState` holds values (`LocalDate`, `LocalTime`, enums), not display text.
+  Composables turn them into words with `stringResource` and `VActiveTheme.dateFormat` (`core.ui.format`), which
+  hold the rules and the resource-backed names. Calling those is allowed; writing a format inline is not.
 - **DI via Koin.** Constructor injection; no `KoinComponent` in domain or data classes.
 - **Navigation:** type-safe `@Serializable` routes in `app.navigation`. Screens take callbacks, not a
   `NavController`.

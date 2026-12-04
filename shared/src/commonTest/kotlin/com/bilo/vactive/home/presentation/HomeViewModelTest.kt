@@ -18,7 +18,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -106,13 +108,42 @@ class HomeViewModelTest {
         }
 
     @Test
-    fun failedRefreshKeepsStaleContent() {
+    fun failedPullToRefreshKeepsStaleContentAndReportsIt() =
+        runTest {
+            val vm = viewModel()
+            vm.onScreenVisible()
+            val before = vm.state.value
+            repository.result = AppResult.Failure(DomainError.Timeout)
+            vm.refreshFailures.test {
+                vm.refresh()
+                assertEquals(DomainError.Timeout, awaitItem())
+            }
+            assertEquals(before, vm.state.value)
+        }
+
+    @Test
+    fun failedSilentRefreshKeepsStaleContentQuietly() =
+        runTest {
+            val vm = viewModel()
+            vm.onScreenVisible()
+            val before = vm.state.value
+            repository.result = AppResult.Failure(DomainError.Timeout)
+            vm.refreshFailures.test {
+                vm.onScreenVisible()
+                expectNoEvents()
+            }
+            assertEquals(before, vm.state.value)
+        }
+
+    @Test
+    fun endedSessionReplacesStaleContentAndCannotBeRetried() {
         val vm = viewModel()
         vm.onScreenVisible()
-        val before = vm.state.value
-        repository.result = AppResult.Failure(DomainError.Timeout)
-        vm.refresh()
-        assertEquals(before, vm.state.value)
+        repository.result = AppResult.Failure(DomainError.SessionExpired)
+        vm.onScreenVisible()
+        val error = assertIs<HomeUiState.Error>(vm.state.value)
+        assertFalse(error.canRetry)
+        assertTrue(HomeUiState.Error(DomainError.Network).canRetry)
     }
 
     @Test

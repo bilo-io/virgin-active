@@ -23,13 +23,20 @@ class LoginViewModel(
 ) : ViewModel() {
     private val form = MutableStateFlow(LoginUiState())
 
+    /** Set by the first sign-in attempt: from then on the "expired" notice is old news, even after an error clears. */
+    private val expiredNoticeSeen = MutableStateFlow(false)
+
     val uiState: StateFlow<LoginUiState> =
-        combine(form, sessionManager.state) { form, session -> form.withSession(session) }
+        combine(
+            form,
+            sessionManager.state,
+            expiredNoticeSeen,
+        ) { form, session, seen -> form.withSession(session, seen) }
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
                 // Seeded from the live session so the "expired" notice is there on the first frame.
-                form.value.withSession(sessionManager.state.value),
+                form.value.withSession(sessionManager.state.value, expiredNoticeSeen.value),
             )
 
     fun onUsernameChange(value: String) = form.update { it.copy(username = value, error = null) }
@@ -51,6 +58,7 @@ class LoginViewModel(
             }
         }
         val attempt = snapshot ?: return
+        expiredNoticeSeen.value = true
         viewModelScope.launch {
             // SessionManager trims the username; the password is sent exactly as typed.
             val result = sessionManager.login(attempt.username, attempt.password)
@@ -62,8 +70,10 @@ class LoginViewModel(
         }
     }
 
-    private fun LoginUiState.withSession(session: SessionState) =
-        copy(sessionExpired = session is SessionState.LoggedOut && session.expired)
+    private fun LoginUiState.withSession(
+        session: SessionState,
+        expiredNoticeSeen: Boolean,
+    ) = copy(sessionExpired = !expiredNoticeSeen && session is SessionState.LoggedOut && session.expired)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

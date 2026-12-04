@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.resources.Res
 import com.bilo.vactive.resources.timetable_empty_day
 import com.bilo.vactive.resources.timetable_empty_week
@@ -157,18 +158,29 @@ private fun DayChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
     ) {
-        items(state.chips, key = { it.filter.toString() }) { chip ->
-            val allLabel = stringResource(Res.string.timetable_filter_all)
-            val allDescription = stringResource(Res.string.timetable_filter_all_description)
-            val isAll = chip.filter is DayFilter.All
+        items(state.chips, key = { it.toString() }) { filter ->
+            val format = VActiveTheme.dateFormat
+            val label: String
+            val description: String
+            when (filter) {
+                DayFilter.All -> {
+                    label = stringResource(Res.string.timetable_filter_all)
+                    description = stringResource(Res.string.timetable_filter_all_description)
+                }
+
+                is DayFilter.Day -> {
+                    label = format.shortWeekday(filter.date)
+                    description = format.spokenDate(filter.date)
+                }
+            }
             FilterChip(
-                selected = chip.filter == state.selected,
-                onClick = { onSelectDay(chip.filter) },
-                label = { Text(if (isAll) allLabel else chip.label) },
+                selected = filter == state.selected,
+                onClick = { onSelectDay(filter) },
+                label = { Text(label) },
                 modifier =
                     Modifier
-                        .testTag("chip_${chipTag(chip.filter)}")
-                        .semantics { contentDescription = if (isAll) allDescription else chip.description },
+                        .testTag("chip_${chipTag(filter)}")
+                        .semantics { contentDescription = description },
             )
         }
     }
@@ -257,7 +269,7 @@ private fun ContentBody(
             state.sections.forEach { section ->
                 item(key = "header_${section.date}") {
                     Text(
-                        text = section.header,
+                        text = VActiveTheme.dateFormat.sectionHeader(section.date),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 8.dp),

@@ -2,6 +2,7 @@ package com.bilo.vactive.reminder.presentation
 
 import androidx.compose.runtime.Immutable
 import com.bilo.vactive.reminder.domain.LeadTime
+import kotlinx.datetime.LocalDateTime
 
 /** A lead-time choice; [enabled] is false when `startsAt - lead` is already past. */
 @Immutable
@@ -35,8 +36,8 @@ enum class ReminderError {
 
 @Immutable
 data class ReminderUiState(
-    /** Venue-local time of the scheduled reminder, ready to show; null when no reminder is set. */
-    val reminderTimeLabel: String? = null,
+    /** When the reminder fires, in the venue's own time; null when no reminder is set. */
+    val reminderTime: LocalDateTime? = null,
     val leadTimeOptions: List<LeadTimeOption> = emptyList(),
     val selectedLeadTime: LeadTime = LeadTime.Default,
     val pickerOpen: Boolean = false,
@@ -45,5 +46,5 @@ data class ReminderUiState(
     val calendarFeedback: CalendarFeedback = CalendarFeedback.None,
     val error: ReminderError? = null,
 ) {
-    val isReminderSet: Boolean get() = reminderTimeLabel != null
+    val isReminderSet: Boolean get() = reminderTime != null
 }

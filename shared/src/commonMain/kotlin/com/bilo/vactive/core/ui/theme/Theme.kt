@@ -7,9 +7,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.bilo.vactive.core.ui.format.VenueDateFormat
+import com.bilo.vactive.core.ui.format.rememberDateNames
 
 private val VActiveColorScheme =
     lightColorScheme(
@@ -53,13 +56,17 @@ data class StatusColors(
 
 private val LocalStatusColors = staticCompositionLocalOf { StatusColors() }
 
+private val LocalVenueDateFormat =
+    staticCompositionLocalOf<VenueDateFormat> { error("No VenueDateFormat: wrap the content in VActiveTheme") }
+
 /**
  * Virgin Active look: white surfaces, red primary, light grey cards. Light only;
  * dark mode is out of scope (docs/3-ASSIGNMENT.md section 5).
  */
 @Composable
 fun VActiveTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalStatusColors provides StatusColors()) {
+    val dateFormat = rememberDateNames().let { names -> remember(names) { VenueDateFormat(names) } }
+    CompositionLocalProvider(LocalStatusColors provides StatusColors(), LocalVenueDateFormat provides dateFormat) {
         MaterialTheme(
             colorScheme = VActiveColorScheme,
             shapes = VActiveShapes,
@@ -72,4 +79,8 @@ fun VActiveTheme(content: @Composable () -> Unit) {
 object VActiveTheme {
     val statusColors: StatusColors
         @Composable get() = LocalStatusColors.current
+
+    /** Formats every date and time on screen, with names from the string resources. */
+    val dateFormat: VenueDateFormat
+        @Composable get() = LocalVenueDateFormat.current
 }

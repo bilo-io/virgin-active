@@ -9,7 +9,6 @@ import com.bilo.vactive.reminder.domain.PermissionStatus
 import com.bilo.vactive.reminder.domain.ReminderRepository
 import com.bilo.vactive.reminder.domain.ReminderRequest
 import com.bilo.vactive.reminder.domain.ScheduleResult
-import com.bilo.vactive.reminder.domain.ScheduledReminder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,7 +29,7 @@ class ReminderViewModel(
             repository.observeReminder(request.classId).collect { reminder ->
                 _state.update {
                     it.copy(
-                        reminderTimeLabel = reminder?.let(::label),
+                        reminderTime = reminder?.let { venueLocalTime(it.remindAt, it.timeZoneId) },
                         pickerOpen = if (reminder != null) false else it.pickerOpen,
                     )
                 }
@@ -63,6 +62,16 @@ class ReminderViewModel(
     }
 
     fun onOpenSettings() = permissions.openSettings()
+
+    /** Back on screen, maybe from Settings: a permission granted there clears the "turned off" message. */
+    fun onScreenResumed() {
+        if (state.value.permissionPrompt == PermissionPrompt.None) return
+        viewModelScope.launch {
+            if (permissions.status() == PermissionStatus.Granted) {
+                _state.update { it.copy(permissionPrompt = PermissionPrompt.None) }
+            }
+        }
+    }
 
     fun onAddToCalendar() {
         viewModelScope.launch {
@@ -146,7 +155,4 @@ class ReminderViewModel(
         val available = repository.availableLeadTimes(request).toSet()
         return LeadTime.entries.map { LeadTimeOption(it, it in available) }
     }
-
-    /** Venue-local, as the API would show it: never converted to the device zone. */
-    private fun label(reminder: ScheduledReminder): String = formatVenueTime(reminder.remindAt, reminder.timeZoneId)
 }

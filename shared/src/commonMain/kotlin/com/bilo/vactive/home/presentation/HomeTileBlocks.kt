@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bilo.vactive.core.ui.theme.VActiveTheme
 import com.bilo.vactive.home.domain.HomeAction
 import com.bilo.vactive.home.domain.HomeBlock
 import com.bilo.vactive.home.domain.Tile
@@ -158,7 +159,7 @@ private fun TileContent(
         }
         tile.startsAt?.let {
             Text(
-                it.displayLabel(),
+                VActiveTheme.dateFormat.shortDateTime(it.local),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
