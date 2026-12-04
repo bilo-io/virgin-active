@@ -427,8 +427,8 @@ blank frame. Here is how it was solved:
 
 ## 7. Process
 
-The brief rewards depth, and an unfamiliar API with injected failures is where client bugs hide. So I spent the
-first hour understanding the package and the API before any code, then wrote one spec that every agent built
+The brief rewards depth, and an unfamiliar API with injected failures is where client bugs hide. So I started by
+understanding the package and the API before any code, then wrote one spec that every agent built
 against, and kept my own time for decisions and review rather than typing.
 
 1. **Security scan first.** The package was an unsigned launcher, a bundled JRE and a 42 MB JAR, and the readme
