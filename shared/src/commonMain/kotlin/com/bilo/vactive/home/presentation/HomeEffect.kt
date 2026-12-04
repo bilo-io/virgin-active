@@ -13,7 +13,7 @@ sealed interface HomeEffect {
         val clubId: String,
     ) : HomeEffect
 
-    /** A pull-to-refresh failed; the old content stays on screen and a snackbar says why (the same wording as the error screen). */
+    /** A pull-to-refresh failed: the old content stays and a snackbar says why, worded like the error screen. */
     data class RefreshFailed(
         val error: DomainError,
     ) : HomeEffect
