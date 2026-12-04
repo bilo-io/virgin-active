@@ -128,6 +128,20 @@ class ReminderViewModelTest {
         }
 
     @Test
+    fun turningNotificationsOnInSettingsClearsTheMessageOnReturn() =
+        runTest {
+            permissions.current = PermissionStatus.Denied
+            val vm = viewModel()
+            vm.onConfirmReminder()
+            vm.onScreenResumed()
+            assertEquals(PermissionPrompt.Denied, vm.state.value.permissionPrompt, "still off: keep the message")
+            permissions.current = PermissionStatus.Granted
+            vm.onScreenResumed()
+            assertEquals(PermissionPrompt.None, vm.state.value.permissionPrompt)
+            assertNull(vm.state.value.reminderTime, "returning only clears the message; Confirm still schedules")
+        }
+
+    @Test
     fun pastLeadTimeIsReportedAndFallsBackToAValidOne() =
         runTest {
             // 90 minutes before class: the 1 day option is gone.

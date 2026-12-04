@@ -63,6 +63,16 @@ class ReminderViewModel(
 
     fun onOpenSettings() = permissions.openSettings()
 
+    /** Back on screen, maybe from Settings: a permission granted there clears the "turned off" message. */
+    fun onScreenResumed() {
+        if (state.value.permissionPrompt == PermissionPrompt.None) return
+        viewModelScope.launch {
+            if (permissions.status() == PermissionStatus.Granted) {
+                _state.update { it.copy(permissionPrompt = PermissionPrompt.None) }
+            }
+        }
+    }
+
     fun onAddToCalendar() {
         viewModelScope.launch {
             _state.update { it.copy(busy = true, error = null, calendarFeedback = CalendarFeedback.None) }
