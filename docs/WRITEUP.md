@@ -327,7 +327,7 @@ screenshot, and real journeys run on a device against the live API.
 | Compose UI behaviour (`androidHostTest`) | `createComposeRule` + `KoinIsolationRule` on Robolectric | 27 | Buttons enabling and disabling; IME submit; a failed pull-to-refresh snackbar; the login error announced to screen readers; the shipped day and month names; a loading skeleton read as one "loading" item; navigation callbacks (including Home "View all" → Classes for that club); session routing (expired → login, sign out); the booking flow on a two-screen nav graph; cancel dialogs |
 | Screenshots (`androidHostTest`) | Roborazzi on Robolectric, `ScreenshotTest` base | 59 baselines | Every screen in its loading (skeleton, plus one frame mid-shimmer), content, empty and error states, for both test users where the data differs, plus dialogs and banners |
 | Live smoke (opt-in) | real HTTP against the mock | 1 | Login, `/me`, manifest, timetable sorting and refresh |
-| On-device end to end | androidx.test + Compose UI test on an emulator, `./gradlew e2eCheck` | 14 | The real `MainActivity`, Koin graph, Ktor client and Keystore token store against the live mock. F1: wrong password, login, session restored after restart, sign out. F2: both users' homes, View all. F5: week, day filter, past classes disabled. F3: book → confirm → "Booked" on the timetable → cancel; the 12-hour warning (skipped when no class starts within 12 h); waitlist join → leave. F4: reminder set, then removed by cancelling. Every booking is cancelled in cleanup, and a failing test saves a device screenshot ([E2E.md](E2E.md)) |
+| On-device end to end | androidx.test + Compose UI test on an emulator, `./gradlew e2eCheck` | 14 | The real `MainActivity`, Koin graph, Ktor client and Keystore token store against the live mock. F1: wrong password, login, session restored after restart, sign out. F2: both users' homes, View all. F5: week, day filter, past classes disabled. F3: book → confirm → "Booked" on the timetable → cancel; the 12-hour warning (skipped when no class starts within 12 h); waitlist join → leave. F4: reminder set, then removed by cancelling. Every booking is cancelled in cleanup, a failing test saves a device screenshot, and the robots dismiss snackbars before tapping ([E2E.md](E2E.md)) |
 | Chaos QA | the mock's own fault injection, recorded | 2 runs | A full journey at 30 % `500`s and 0.5–3.5 s latency; API down → error → Try again (see §0) |
 | Android app | JUnit | 1 | `BuildConfig` base URL |
 
@@ -479,6 +479,11 @@ against, and kept my own time for decisions and review rather than typing.
     revoked the app's session (a login revokes that user's previous refresh token). I stopped it. Its tests now
     undo bookings through the UI and log in directly only to clean up after a failed test, when the revoked
     session no longer matters.
+  - The reminder journey started failing on some runs and passing on others, depending on the time of day. It was
+    first written off as a flake. I had it root-caused instead. The failure screenshot showed the "You're booked
+    in!" snackbar covering **Confirm reminder**: for a class within 12 hours, the warning banner pushes the button
+    down under the snackbar, so the test's tap hit the snackbar. A larger system font reproduced it at any hour.
+    The test robot now dismisses snackbars before tapping, proven to fail before and pass after (#16).
 - **What I'd do differently with more time.** Give the fleet a shared test-isolation harness from day one: the
   screenshot flakiness came from parallel agents each adding Koin test setups that leaked between tests, and it
   only showed up when several Gradle builds ran at once. I'd also verify on iOS before parallelising, and keep
@@ -504,7 +509,7 @@ Timeline (SAST), from the build log:
 | ~13:10 | #8 booking reviewed; #7 home reviewed; both wait on the screenshot-flakiness fix (T8) |
 | ~13:12 | Write-up and Maestro flows started |
 | Thu 3 Dec | Screenshot determinism fix (#10) proven 10/10 and merged; #7 home and #8 booking merged on top; on-device end-to-end tests; chaos-on QA; screenshots and GIFs |
-| Fri 4 Dec | Polish pass (#12, #13): dates from resources, Home/Login/Reminder edge cases, fresh-clone check. Shimmer loading skeletons and re-recorded GIFs (#15); submitted |
+| Fri 4 Dec | Polish pass (#12, #13): dates from resources, Home/Login/Reminder edge cases, fresh-clone check. Shimmer loading skeletons and re-recorded GIFs (#15); the time-of-day reminder e2e failure root-caused and fixed (#16), then 14 of 14 on-device journeys passed with none skipped; submitted |
 
 The brief suggests 3–4 hours. The engineering manager confirmed that's a guideline, so I gave myself a window
 of Sat 28 Nov 09:30 → Mon 30 Nov 09:30 SAST and say here what I actually spent. The Thu 3 Dec work (the
